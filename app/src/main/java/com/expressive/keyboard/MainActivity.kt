@@ -794,10 +794,29 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
 @Composable
 internal fun AppLanguageItem(settings: KeyboardSettings) {
     val context = LocalContext.current
-    ChoiceItemFit(
-        Icons.Rounded.Translate, "Язык приложения", null,
-        listOf("SYSTEM" to "Как в системе", "ru" to "Русский", "en" to "English"), settings.appLanguage, true
-    ) { v -> KeyboardPrefs.edit(context) { putString("app_language", v) } }
+    var open by remember { mutableStateOf(false) }
+    val options = listOf("SYSTEM" to "Как в системе", "ru" to "Русский", "en" to "English")
+    val current = options.firstOrNull { it.first == settings.appLanguage } ?: options.first()
+    ActionItem(Icons.Rounded.Translate, "Язык приложения", tr(current.second), onClick = { open = true })
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(tr("Язык приложения")) },
+        text = {
+            Column {
+                options.forEach { (id, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { open = false; KeyboardPrefs.edit(context) { putString("app_language", id) } }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = id == current.first, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(tr(label))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Отмена")) } }
+    )
 }
 
 // ----------------------------------------------------------------------- внешний вид

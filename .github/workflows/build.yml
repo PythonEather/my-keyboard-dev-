@@ -39,12 +39,8 @@ jobs:
           mkdir -p ~/.android
           cp signing/ci-debug.keystore ~/.android/debug.keystore
 
-      - name: Build Release APK (fast, recommended)
-        continue-on-error: true
+      - name: Build Release APK
         run: ./gradlew assembleRelease --stacktrace
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload Release APK
         if: always()
@@ -52,12 +48,4 @@ jobs:
         with:
           name: ExpressiveKeyboard-release-apk
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
-
-      - name: Upload Debug APK
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ExpressiveKeyboard-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn

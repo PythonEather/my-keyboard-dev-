@@ -2,6 +2,16 @@
 
 Expressive Keyboard Pro, an independent fork. Each version's full notes are in `release-notes/` and on its GitHub release.
 
+## 12.2.1DX3
+
+Developer build.
+
+- Themes now has the floating tab bar at the bottom, like the concept
+- Settings home tiles and rows are smaller, like the concept
+- Crimson colours when the phone has no Material You colours
+- App language is one row with a picker
+- Nunito is bundled in the app, so Settings always has the same font (Russian letters included)
+
 ## 12.2.1DX2
 
 Developer build.

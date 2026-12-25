@@ -409,7 +409,7 @@ internal fun HomeBentoGrid(pages: List<SettingsPage>, firstIndex: Int, expressiv
     val tail = if (useTall) others.drop(2) else if (tall != null) listOf(tall) + others else others
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (useTall && tall != null) {
-            Row(Modifier.fillMaxWidth().height(258.dp).introReveal(intro, firstOrder), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(204.dp).introReveal(intro, firstOrder), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeBlock(tall, firstIndex + pages.indexOf(tall), Modifier.weight(1f).fillMaxHeight(), { onNavigate(tall) }) { ink ->
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         repeat(3) { r ->
@@ -491,7 +491,7 @@ internal fun HomeListGroup(pages: List<SettingsPage>, firstIndex: Int, expressiv
             Row(
                 Modifier.fillMaxWidth().clip(rowShape).background(surface)
                     .then(if (outline != Color.Unspecified) Modifier.border(1.dp, outline, rowShape) else Modifier)
-                    .clickable(interactionSource = rowSource, indication = LocalIndication.current) { onNavigate(p) }.padding(horizontal = 18.dp, vertical = 14.dp),
+                    .clickable(interactionSource = rowSource, indication = LocalIndication.current) { onNavigate(p) }.padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -591,8 +591,8 @@ private fun HomeBlock(page: SettingsPage, index: Int, modifier: Modifier, onClic
         else -> glassSurface(cs.surfaceBright) to cs.onSurface
     }
     ExpressivePress(bg, 34.dp, 20.dp, modifier, onClick) { rot ->
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            MotionIcon(page.icon, fg, page.motion(), Modifier.size(28.dp), id = index, active = { rot() > 20f })
+        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            MotionIcon(page.icon, fg, page.motion(), Modifier.size(24.dp), id = index, active = { rot() > 20f })
             extra(fg)
             Text(tr(page.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -604,7 +604,7 @@ private fun HomeBlock(page: SettingsPage, index: Int, modifier: Modifier, onClic
 internal fun HomeBlockGrid(pages: List<SettingsPage>, firstIndex: Int, intro: () -> Float, order: Int, onNavigate: (SettingsPage) -> Unit) {
     Column(Modifier.introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         pages.chunked(2).forEachIndexed { r, row ->
-            Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { c, p -> HomeBlock(p, firstIndex + r * 2 + c, Modifier.weight(1f).fillMaxHeight(), { onNavigate(p) }) }
             }
         }
@@ -627,7 +627,7 @@ internal fun HomeShapeRow(pages: List<SettingsPage>, firstIndex: Int, intro: () 
                     }
                     val bg = when (n % 4) { 1 -> cs.tertiaryContainer; 3 -> glassSurface(cs.surfaceBright); else -> cs.primaryContainer }
                     Column(Modifier.weight(1f).clickable { onNavigate(p) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(72.dp).clip(shape).background(bg), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(60.dp).clip(shape).background(bg), contentAlignment = Alignment.Center) {
                             MotionIcon(p.icon, cs.onSurface, p.motion(), Modifier.size(28.dp), id = firstIndex + n, active = { false })
                         }
                         Text(tr(p.title), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)

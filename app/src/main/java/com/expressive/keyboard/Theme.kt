@@ -139,32 +139,23 @@ import kotlin.math.sqrt
 // 4. ТЕМА MONET (MATERIAL YOU)
 // ============================================================================
 
-internal val DarkFallback = darkColorScheme(
-    primary = Color(0xFFD0BCFF), onPrimary = Color(0xFF381E72),
-    primaryContainer = Color(0xFF4F378B), onPrimaryContainer = Color(0xFFEADDFF),
-    secondary = Color(0xFFCCC2DC), onSecondary = Color(0xFF332D41),
-    secondaryContainer = Color(0xFF4A4458), onSecondaryContainer = Color(0xFFE8DEF8),
-    tertiary = Color(0xFFEFB8C8), onTertiary = Color(0xFF492532),
-    tertiaryContainer = Color(0xFF633B48), onTertiaryContainer = Color(0xFFFFD8E4),
-    surfaceBright = Color(0xFF3B383E), surfaceDim = Color(0xFF141218),
-    surfaceContainerLowest = Color(0xFF0F0D13), surfaceContainerLow = Color(0xFF1D1B20),
-    surfaceContainer = Color(0xFF211F26), surfaceContainerHigh = Color(0xFF2B2930),
-    surfaceContainerHighest = Color(0xFF36343B),
-    onSurface = Color(0xFFE6E0E9), onSurfaceVariant = Color(0xFFCAC4D0), outlineVariant = Color(0xFF49454F)
-)
+internal val DarkFallback = seedColorScheme(Color(0xFFA62347), true)
 
 internal val LightFallback = lightColorScheme(
-    primary = Color(0xFF6750A4), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFEADDFF), onPrimaryContainer = Color(0xFF21005D),
-    secondary = Color(0xFF625B71), onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE8DEF8), onSecondaryContainer = Color(0xFF1D192B),
-    tertiary = Color(0xFF7D5260), onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFD8E4), onTertiaryContainer = Color(0xFF31111D),
-    surfaceBright = Color(0xFFFEF7FF), surfaceDim = Color(0xFFDED8E1),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF7F2FA),
-    surfaceContainer = Color(0xFFF3EDF7), surfaceContainerHigh = Color(0xFFECE6F0),
-    surfaceContainerHighest = Color(0xFFE6E0E9),
-    onSurface = Color(0xFF1D1B20), onSurfaceVariant = Color(0xFF49454F), outlineVariant = Color(0xFFCAC4D0)
+    primary = Color(0xFFA62347), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF4CDD6), onPrimaryContainer = Color(0xFF2A1B1F),
+    secondary = Color(0xFF77565D), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFF7D6DD), onSecondaryContainer = Color(0xFF2C151A),
+    tertiary = Color(0xFF6B5E2F), onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE4D9B4), onTertiaryContainer = Color(0xFF231B00),
+    background = Color(0xFFF2EAEC), onBackground = Color(0xFF2A1B1F),
+    surface = Color(0xFFFFFBFB),
+    surfaceBright = Color(0xFFFFFBFB), surfaceDim = Color(0xFFE3D6D9),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFBF1F3),
+    surfaceContainer = Color(0xFFF2EAEC), surfaceContainerHigh = Color(0xFFEBDFE2),
+    surfaceContainerHighest = Color(0xFFE4D7DB),
+    inverseSurface = Color(0xFF362D30), inverseOnSurface = Color(0xFFF8EEF0),
+    onSurface = Color(0xFF2A1B1F), onSurfaceVariant = Color(0xFF6E5A60), outlineVariant = Color(0xFFD9C4CA)
 )
 
 /** HSL-тон с той же логикой, что у тональных палитр Material: оттенок фиксирован, меняется светлота. */

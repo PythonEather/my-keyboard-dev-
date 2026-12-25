@@ -24,7 +24,7 @@ internal val EXPRESSIVE_PAGES = setOf(SettingsPage.SIZE, SettingsPage.KEYS, Sett
     SettingsPage.GESTURES, SettingsPage.TYPING, SettingsPage.FEEDBACK, SettingsPage.TOOLBAR, SettingsPage.LANGUAGES)
 
 /** Every page whose tabs live in the floating bar. */
-internal val FLOATING_PAGES = CONCEPT_PAGES + EXPRESSIVE_PAGES
+internal val FLOATING_PAGES = CONCEPT_PAGES + EXPRESSIVE_PAGES + SettingsPage.THEMES
 
 /** One shared wave phase for all sliders of a page. It is read only while drawing, so nothing recomposes. Null means still. */
 internal val LocalWavePhase = compositionLocalOf<State<Float>?> { null }
