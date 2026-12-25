@@ -2,6 +2,18 @@
 
 Expressive Keyboard Pro, an independent fork. Each version's full notes are in `release-notes/` and on its GitHub release.
 
+## 12.2.1DX2
+
+Developer build.
+
+- New look for the Settings home: search bar, compact What's new card, new tiles and a full-width bottom bar
+- New look for all four Themes tabs: Themes, Custom, App and Auto
+- Size and position redesigned: a live drawing of your layout on top, big drag bars, sample keys, a sliding phone for one-handed mode and profile cards
+- Keys and font redesigned: five clear groups instead of one long list, switch tiles, big choice pills, a live drawing of the keys next to the space bar, and a font page that starts with a big sample line
+- The Text style button switch is now the Text styles choice in Top-right button
+- New E app icon
+- The developer build installs next to the normal app
+
 ## 12.2.0
 
 First stable version of the 12.2 series. It includes everything from 12.2.0beta1 to 12.2.0beta117. Full notes: `release-notes/12.2.0.md`. The notes of every test version stay in `release-notes/`.

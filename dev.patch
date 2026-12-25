@@ -1,0 +1,2168 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 42d3a5d..d48c49f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,16 @@
+ 
+ Expressive Keyboard Pro, an independent fork. Each version's full notes are in `release-notes/` and on its GitHub release.
+ 
++## 12.2.1DX1
++
++Developer build.
++
++- New look for the Settings home: search bar, compact What's new card, new tiles and a full-width bottom bar
++- New look for all four Themes tabs: Themes, Custom, App and Auto
++- Size and position redesigned: a live drawing of your layout on top, big drag bars, sample keys, a sliding phone for one-handed mode and profile cards
++- New E app icon
++- The developer build installs next to the normal app
++
+ ## 12.2.0
+ 
+ First stable version of the 12.2 series. It includes everything from 12.2.0beta1 to 12.2.0beta117. Full notes: `release-notes/12.2.0.md`. The notes of every test version stay in `release-notes/`.
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index ea08b24..02ea515 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -30,8 +30,8 @@ android {
+         applicationId = "com.pythoneather.expressivekeyboardpro"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 331
+-        versionName = "12.2.0"
++        versionCode = 333
++        versionName = "12.2.1DX1"
+         // QuickJS is compiled with optimizations in every build type: debug builds used -O0 and ran scripts several times slower
+         externalNativeBuild {
+             ndkBuild {
+@@ -94,6 +94,8 @@ android {
+         release {
+             // ревизия git и путь к проекту не попадают в APK
+             vcsInfo.include = false
++            // developer builds (names with a D, like 12.2.1DX1) install next to the real app instead of over it
++            if (defaultConfig.versionName?.contains("D") == true) applicationIdSuffix = ".dev"
+             isMinifyEnabled = true
+             isShrinkResources = true
+             proguardFiles(
+diff --git a/app/src/main/java/com/expressive/keyboard/AppIcons.kt b/app/src/main/java/com/expressive/keyboard/AppIcons.kt
+index dc125a3..1e35976 100644
+--- a/app/src/main/java/com/expressive/keyboard/AppIcons.kt
++++ b/app/src/main/java/com/expressive/keyboard/AppIcons.kt
+@@ -48,7 +48,7 @@ internal object AppIcons {
+     class Option(val id: String, val title: String, val alias: String, val background: Int, val foreground: Int)
+ 
+     val options = listOf(
+-        Option("flower", "Flower keys", "IconFlower", R.color.ic_icon_flower_bg, R.drawable.ic_icon_flower_fg),
++        Option("flower", "E key", "IconFlower", R.color.ic_icon_flower_bg, R.drawable.ic_icon_flower_fg),
+         Option("rose", "Rose", "IconRose", R.color.ic_launcher_background, R.drawable.ic_launcher_foreground),
+         Option("mint", "Mint", "IconMint", R.color.ic_icon_mint_bg, R.drawable.ic_icon_mint_fg),
+         Option("bubble", "Bubble", "IconBubble", R.color.ic_icon_bubble_bg, R.drawable.ic_icon_bubble_fg),
+diff --git a/app/src/main/java/com/expressive/keyboard/HomeDock.kt b/app/src/main/java/com/expressive/keyboard/HomeDock.kt
+index 3659a1d..9ff5cef 100644
+--- a/app/src/main/java/com/expressive/keyboard/HomeDock.kt
++++ b/app/src/main/java/com/expressive/keyboard/HomeDock.kt
+@@ -249,12 +249,12 @@ internal fun HomeDockBar(scroll: ScrollState, viewport: () -> LayoutCoordinates?
+         exit = slideOutVertically(tween(180)) { it * 2 } + fadeOut(tween(120))
+     ) {
+         Row(
+-            Modifier.navigationBarsPadding().padding(bottom = 14.dp),
++            Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+             verticalAlignment = Alignment.CenterVertically,
+             horizontalArrangement = Arrangement.spacedBy(10.dp)
+         ) {
+-            Surface(shape = CircleShape, color = cs.inverseSurface, shadowElevation = 8.dp) {
+-                Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
++            Surface(Modifier.fillMaxWidth(), shape = CircleShape, color = cs.inverseSurface, shadowElevation = 8.dp) {
++                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                     DOCK.forEachIndexed { i, d ->
+                         DockItem(d, i == active) {
+                             lockUntil[0] = SystemClock.uptimeMillis() + 1100L
+@@ -267,30 +267,6 @@ internal fun HomeDockBar(scroll: ScrollState, viewport: () -> LayoutCoordinates?
+                     }
+                 }
+             }
+-            val open = HomeDock.searchOpen
+-            val corner by animateDpAsState(if (open) 18.dp else 28.dp, spring(dampingRatio = 0.5f, stiffness = 400f), label = "dockFabCorner")
+-            Surface(
+-                onClick = {
+-                    if (open) {
+-                        HomeDock.closeTick = HomeDock.closeTick + 1
+-                    } else {
+-                        HomeDock.searchTick = HomeDock.searchTick + 1
+-                        scope.launch { scroll.animateScrollTo(0) }
+-                    }
+-                },
+-                modifier = Modifier.size(56.dp),
+-                shape = RoundedCornerShape(corner),
+-                color = cs.primary,
+-                contentColor = cs.onPrimary,
+-                shadowElevation = 8.dp
+-            ) {
+-                Box(contentAlignment = Alignment.Center) {
+-                    MotionIcon(
+-                        if (open) Icons.Rounded.Close else Icons.Rounded.Search, cs.onPrimary, IconMotion.WIGGLE,
+-                        Modifier.size(26.dp), playWhen = open
+-                    )
+-                }
+-            }
+         }
+     }
+ }
+diff --git a/app/src/main/java/com/expressive/keyboard/HomeMenu.kt b/app/src/main/java/com/expressive/keyboard/HomeMenu.kt
+index d368780..801955b 100644
+--- a/app/src/main/java/com/expressive/keyboard/HomeMenu.kt
++++ b/app/src/main/java/com/expressive/keyboard/HomeMenu.kt
+@@ -268,141 +268,29 @@ internal fun blobColors(index: Int): Pair<Color, Color> {
+ @Composable
+ internal fun HomeHeader(query: String, onQueryChange: (String) -> Unit) {
+     val cs = MaterialTheme.colorScheme
+-    var open by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+-    var wantFocus by remember { mutableStateOf(false) }
+-    val progress = remember { Animatable(if (open) 1f else 0f) }
+-    // the field exists only while the search is (almost) open, so the closed button costs nothing
+-    val showField by remember { derivedStateOf { progress.value > 0.02f } }
+-    val focusRequester = remember { FocusRequester() }
+     val focusManager = LocalFocusManager.current
+-    val keyboard = LocalSoftwareKeyboardController.current
+-
+-    LaunchedEffect(open) {
+-        progress.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+-    }
+-    LaunchedEffect(showField, wantFocus) {
+-        if (wantFocus && showField) {
+-            withFrameNanos { }
+-            runCatching { focusRequester.requestFocus() }
+-            keyboard?.show()
+-            wantFocus = false
+-        }
+-    }
+-    fun close() {
+-        onQueryChange("")
+-        open = false
+-        wantFocus = false
+-        focusManager.clearFocus()
+-    }
+-    BackHandler(enabled = open) { close() }
+-    // beta 53: the round search button of the floating dock opens and closes this search too
+-    val openTick0 = remember { HomeDock.searchTick }
+-    val closeTick0 = remember { HomeDock.closeTick }
+-    LaunchedEffect(HomeDock.searchTick) {
+-        if (HomeDock.searchTick != openTick0 && !open) {
+-            open = true
+-            wantFocus = true
+-        }
+-    }
+-    LaunchedEffect(HomeDock.closeTick) { if (HomeDock.closeTick != closeTick0 && open) close() }
+-    LaunchedEffect(open) { HomeDock.searchOpen = open }
+-    DisposableEffect(Unit) { onDispose { HomeDock.searchOpen = false } }
+-
+-    val closedColor = cs.primaryContainer
+-    val openColor = glassSurface(cs.surfaceBright)
+-    val iconTint = if (open) cs.primary else cs.onPrimaryContainer
+-    val shape = RoundedCornerShape(30.dp)
+-
+-    Box(
+-        Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, bottom = 2.dp).heightIn(min = 88.dp),
+-        contentAlignment = Alignment.CenterEnd
+-    ) {
+-        Column(
+-            modifier = Modifier
+-                .align(Alignment.CenterStart)
+-                .padding(end = 76.dp)
+-                .graphicsLayer {
+-                    val p = progress.value
+-                    alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
+-                    translationX = -p * 28.dp.toPx()
+-                }
+-        ) {
+-            Text(
+-                tr("Expressive Keyboard Pro"),
+-                style = MaterialTheme.typography.titleSmall,
+-                fontWeight = FontWeight.SemiBold,
+-                color = cs.onSurfaceVariant
+-            )
+-            Text(
+-                uiL("Settings", "Настройки"),
+-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 44.sp, lineHeight = 48.sp),
+-                fontWeight = FontWeight.ExtraBold,
+-                color = cs.onSurface
+-            )
+-        }
++    BackHandler(enabled = query.isNotEmpty()) { onQueryChange(""); focusManager.clearFocus() }
++    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp)) {
++        Text(tr("Expressive Keyboard Pro"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant)
++        Text(uiL("Settings", "Настройки"), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 46.sp), fontWeight = FontWeight.ExtraBold, color = cs.onSurface)
+         Row(
+-            Modifier
+-                .layout { measurable, constraints ->
+-                    val h = 60.dp.roundToPx()
+-                    val maxW = maxOf(h, constraints.maxWidth)
+-                    val w = (h + (maxW - h) * progress.value).roundToInt().coerceIn(h, maxW)
+-                    val placeable = measurable.measure(Constraints.fixed(w, h))
+-                    layout(w, h) { placeable.place(0, 0) }
+-                }
+-                .clip(shape)
+-                .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(closedColor, openColor, progress.value.coerceIn(0f, 1f))) },
+-            verticalAlignment = Alignment.CenterVertically
++            Modifier.padding(top = 14.dp).fillMaxWidth().height(58.dp).clip(CircleShape).background(glassSurface(cs.surfaceBright)).padding(horizontal = 20.dp),
++            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+         ) {
+-            Box(
+-                Modifier.size(60.dp).clickable(enabled = !open) {
+-                    open = true
+-                    wantFocus = true
+-                },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Icon(Icons.Rounded.Search, tr("Поиск"), tint = iconTint)
+-            }
+-            if (showField) {
+-                BasicTextField(
+-                    value = query,
+-                    onValueChange = onQueryChange,
+-                    modifier = Modifier
+-                        .weight(1f)
+-                        .focusRequester(focusRequester)
+-                        .graphicsLayer { alpha = ((progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) },
+-                    singleLine = true,
+-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
+-                    cursorBrush = SolidColor(cs.primary),
+-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+-                    keyboardActions = KeyboardActions(onSearch = {
+-                        focusManager.clearFocus()
+-                        keyboard?.hide()
+-                    }),
+-                    decorationBox = { inner ->
+-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+-                            if (query.isEmpty()) {
+-                                Text(
+-                                    tr("Найти настройку: вибрация, шрифт, свайп…"),
+-                                    style = MaterialTheme.typography.bodyLarge,
+-                                    color = cs.onSurfaceVariant,
+-                                    maxLines = 1,
+-                                    overflow = TextOverflow.Ellipsis
+-                                )
+-                            }
+-                            inner()
+-                        }
++            Icon(Icons.Rounded.Search, null, tint = cs.primary)
++            BasicTextField(
++                value = query, onValueChange = onQueryChange, modifier = Modifier.weight(1f), singleLine = true,
++                textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface), cursorBrush = SolidColor(cs.primary),
++                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
++                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
++                decorationBox = { inner ->
++                    Box {
++                        if (query.isEmpty()) Text(uiL("Search settings", "Поиск настроек"), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
++                        inner()
+                     }
+-                )
+-                Box(
+-                    Modifier
+-                        .size(52.dp)
+-                        .graphicsLayer { alpha = ((progress.value - 0.5f) / 0.5f).coerceIn(0f, 1f) }
+-                        .clickable(enabled = open) { if (query.isNotEmpty()) onQueryChange("") else close() },
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    Icon(Icons.Rounded.Close, tr("Очистить"), tint = cs.onSurfaceVariant)
+                 }
+-            }
++            )
++            if (query.isNotEmpty()) Icon(Icons.Rounded.Close, tr("Очистить"), Modifier.clickable { onQueryChange("") }, tint = cs.onSurfaceVariant)
+         }
+     }
+ }
+@@ -428,24 +316,14 @@ internal fun HomeStatusScrim(modifier: Modifier = Modifier) {
+ internal fun HomeFeatured(page: SettingsPage, expressive: Boolean, intro: () -> Float, order: Int, onClick: () -> Unit) {
+     val cs = MaterialTheme.colorScheme
+     val version = remember { BuildConfig.VERSION_NAME.substringBefore('-') }
+-    ExpressivePress(cs.primary, 36.dp, 22.dp, Modifier.fillMaxWidth().introReveal(intro, order), onClick) { _ ->
+-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+-            Text(
+-                tr(page.title).uppercase() + " \u00B7 " + version,
+-                style = MaterialTheme.typography.labelLarge,
+-                fontWeight = FontWeight.ExtraBold,
+-                letterSpacing = 1.sp,
+-                color = cs.onPrimary.copy(alpha = 0.9f)
+-            )
+-            Text(
+-                tr(page.subtitle),
+-                style = MaterialTheme.typography.titleLarge,
+-                fontWeight = FontWeight.ExtraBold,
+-                color = cs.onPrimary,
+-                maxLines = 2,
+-                overflow = TextOverflow.Ellipsis
+-            )
+-            HomeMiniKeys(Modifier.fillMaxWidth().padding(top = 8.dp).height(72.dp), cs.onPrimary)
++    ExpressivePress(cs.primary, 30.dp, 18.dp, Modifier.fillMaxWidth().introReveal(intro, order), onClick) { _ ->
++        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
++            Icon(Icons.Rounded.AutoAwesome, null, tint = cs.onPrimary)
++            Column(Modifier.weight(1f)) {
++                Text(uiL("What\u2019s new in $version", "Что нового в $version"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.onPrimary)
++                Text(uiL("See the changes", "Посмотреть изменения"), style = MaterialTheme.typography.bodySmall, color = cs.onPrimary)
++            }
++            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onPrimary)
+         }
+     }
+ }
+@@ -525,27 +403,29 @@ private fun HomeQuickChip(q: QuickSwitch, modifier: Modifier) {
+ internal fun HomeBentoGrid(pages: List<SettingsPage>, firstIndex: Int, expressive: Boolean, intro: () -> Float, firstOrder: Int, onNavigate: (SettingsPage) -> Unit) {
+     val wide = pages.firstOrNull { it == SettingsPage.ANIMATIONS }
+     val tall = pages.firstOrNull { it == SettingsPage.THEMES }
+-    val others = pages.filter { it != wide && it != tall }
++    val others = pages.filter { it != wide && it != tall }.sortedBy { if (it == SettingsPage.COLORS) 0 else if (it == SettingsPage.SIZE) 1 else 2 }
+     val useTall = tall != null && others.size >= 2
+     val side = if (useTall) others.take(2) else emptyList()
+     val tail = if (useTall) others.drop(2) else if (tall != null) listOf(tall) + others else others
+     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+         if (useTall && tall != null) {
+-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+-                HomeBentoTall(tall, firstIndex + pages.indexOf(tall), expressive, intro, firstOrder + pages.indexOf(tall), Modifier.weight(1f).fillMaxHeight().heightIn(min = 160.dp)) { onNavigate(tall) }
+-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+-                    for (p in side) {
+-                        HomeTile(p, firstIndex + pages.indexOf(p), expressive, intro, firstOrder + pages.indexOf(p), Modifier.fillMaxWidth().weight(1f)) { onNavigate(p) }
++            Row(Modifier.fillMaxWidth().height(258.dp).introReveal(intro, firstOrder), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                HomeBlock(tall, firstIndex + pages.indexOf(tall), Modifier.weight(1f).fillMaxHeight(), { onNavigate(tall) }) { ink ->
++                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
++                        repeat(3) { r ->
++                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
++                                repeat(4) { c -> Box(Modifier.weight(1f).height(18.dp).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = if (r == 1 && c == 2) 0.5f else 0.95f))) }
++                            }
++                        }
+                     }
+                 }
++                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                    for (p in side) HomeBlock(p, firstIndex + pages.indexOf(p), Modifier.fillMaxWidth().weight(1f), { onNavigate(p) })
++                }
+             }
+         }
+-        if (wide != null) {
+-            HomeBentoWide(wide, firstIndex + pages.indexOf(wide), expressive, intro, firstOrder + pages.indexOf(wide)) { onNavigate(wide) }
+-        }
+-        if (tail.isNotEmpty()) {
+-            HomeTileGrid(tail, firstIndex + 3, expressive, intro, firstOrder + 3, onNavigate)
+-        }
++        val rest = tail + listOfNotNull(wide)
++        if (rest.isNotEmpty()) HomeBlockGrid(rest, firstIndex + 3, intro, firstOrder + 3, onNavigate)
+     }
+ }
+ 
+@@ -599,23 +479,19 @@ internal fun HomeListGroup(pages: List<SettingsPage>, firstIndex: Int, expressiv
+     val cs = MaterialTheme.colorScheme
+     val surface = glassSurface(cs.surfaceBright)
+     val outline = rememberMenuOutline()
+-    Column(
+-        Modifier
+-            .fillMaxWidth()
+-            .introReveal(intro, order)
+-            .clip(RoundedCornerShape(32.dp))
+-            .drawBehind {
+-                drawRect(surface)
+-                if (outline != Color.Unspecified) drawRect(outline, style = Stroke(width = 3.dp.toPx()))
+-            }
+-    ) {
++    Column(Modifier.fillMaxWidth().introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+         pages.forEachIndexed { n, p ->
++            val top = if (n == 0) 28.dp else 10.dp
++            val bottom = if (n == pages.lastIndex) 28.dp else 10.dp
++            val rowShape = RoundedCornerShape(top, top, bottom, bottom)
+             val spec = rememberBlobSpec(firstIndex + n, expressive)
+             val (bg, fg) = blobColors(firstIndex + n)
+             val rowSource = remember { MutableInteractionSource() }
+             val rowPressed = rowSource.collectIsPressedAsState()
+             Row(
+-                Modifier.fillMaxWidth().clickable(interactionSource = rowSource, indication = LocalIndication.current) { onNavigate(p) }.padding(horizontal = 16.dp, vertical = 12.dp),
++                Modifier.fillMaxWidth().clip(rowShape).background(surface)
++                    .then(if (outline != Color.Unspecified) Modifier.border(1.dp, outline, rowShape) else Modifier)
++                    .clickable(interactionSource = rowSource, indication = LocalIndication.current) { onNavigate(p) }.padding(horizontal = 18.dp, vertical = 14.dp),
+                 verticalAlignment = Alignment.CenterVertically,
+                 horizontalArrangement = Arrangement.spacedBy(14.dp)
+             ) {
+@@ -625,9 +501,6 @@ internal fun HomeListGroup(pages: List<SettingsPage>, firstIndex: Int, expressiv
+                 Text(tr(p.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+             }
+-            if (n < pages.lastIndex) {
+-                Box(Modifier.fillMaxWidth().padding(start = 70.dp).height(1.dp).background(cs.outlineVariant.copy(alpha = 0.5f)))
+-            }
+         }
+     }
+ }
+@@ -690,16 +563,79 @@ internal fun HomeWideCard(icon: ImageVector, title: String, subtitle: String?, b
+ 
+ /** A group title in capitals with a wavy line under it. */
+ @Composable
+-internal fun HomeSectionTitle(title: String, intro: () -> Float, order: Int) {
++internal fun HomeSectionTitle(title: String, intro: () -> Float, order: Int, action: (() -> Unit)? = null) {
+     val cs = MaterialTheme.colorScheme
+     // beta 53: the floating dock jumps to these titles
+     DisposableEffect(title) { onDispose { HomeDock.place(title, null) } }
+-    Column(Modifier.fillMaxWidth().onPlaced { HomeDock.place(title, it) }.padding(horizontal = 4.dp).introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+-        Text(
+-            tr(title).uppercase(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
+-            letterSpacing = 1.4.sp, color = cs.primary
+-        )
+-        HomeWave(Modifier.fillMaxWidth())
++    Row(Modifier.fillMaxWidth().onPlaced { HomeDock.place(title, it) }.padding(horizontal = 8.dp).introReveal(intro, order), verticalAlignment = Alignment.CenterVertically) {
++        Text(tr(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
++        if (action != null) Row(
++            Modifier.clip(CircleShape).background(cs.primaryContainer).clickable(onClick = action).padding(horizontal = 18.dp, vertical = 12.dp),
++            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
++        ) {
++            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp), tint = cs.onPrimaryContainer)
++            Text(uiL("Arrange", "Порядок"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
++        }
++    }
++}
++
++/** One tile of the redesign: icon on top, name at the bottom. */
++@Composable
++private fun HomeBlock(page: SettingsPage, index: Int, modifier: Modifier, onClick: () -> Unit, extra: @Composable (Color) -> Unit = {}) {
++    val cs = MaterialTheme.colorScheme
++    val (bg, fg) = when (page) {
++        SettingsPage.THEMES -> cs.primary to cs.onPrimary
++        SettingsPage.COLORS, SettingsPage.CLIPBOARD -> cs.primaryContainer to cs.onPrimaryContainer
++        SettingsPage.SIZE, SettingsPage.PLUGINS -> cs.tertiaryContainer to cs.onTertiaryContainer
++        SettingsPage.ANIMATIONS -> cs.inverseSurface to cs.inverseOnSurface
++        else -> glassSurface(cs.surfaceBright) to cs.onSurface
++    }
++    ExpressivePress(bg, 34.dp, 20.dp, modifier, onClick) { rot ->
++        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
++            MotionIcon(page.icon, fg, page.motion(), Modifier.size(28.dp), id = index, active = { rot() > 20f })
++            extra(fg)
++            Text(tr(page.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
++        }
++    }
++}
++
++/** Rows of two equal tiles (Tools, and the lower rows of Appearance). */
++@Composable
++internal fun HomeBlockGrid(pages: List<SettingsPage>, firstIndex: Int, intro: () -> Float, order: Int, onNavigate: (SettingsPage) -> Unit) {
++    Column(Modifier.introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++        pages.chunked(2).forEachIndexed { r, row ->
++            Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                row.forEachIndexed { c, p -> HomeBlock(p, firstIndex + r * 2 + c, Modifier.weight(1f).fillMaxHeight(), { onNavigate(p) }) }
++            }
++        }
++    }
++}
++
++/** The App group: shaped buttons with a name under each, four in a row. */
++@Composable
++internal fun HomeShapeRow(pages: List<SettingsPage>, firstIndex: Int, intro: () -> Float, order: Int, onNavigate: (SettingsPage) -> Unit) {
++    val cs = MaterialTheme.colorScheme
++    Column(Modifier.introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++        pages.chunked(4).forEach { row ->
++            Row(Modifier.fillMaxWidth()) {
++                row.forEach { p ->
++                    val n = pages.indexOf(p)
++                    val shape = when (n % 4) {
++                        1 -> RoundedCornerShape(24.dp)
++                        2 -> RoundedCornerShape(36.dp, 8.dp, 36.dp, 36.dp)
++                        else -> CircleShape
++                    }
++                    val bg = when (n % 4) { 1 -> cs.tertiaryContainer; 3 -> glassSurface(cs.surfaceBright); else -> cs.primaryContainer }
++                    Column(Modifier.weight(1f).clickable { onNavigate(p) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
++                        Box(Modifier.size(72.dp).clip(shape).background(bg), contentAlignment = Alignment.Center) {
++                            MotionIcon(p.icon, cs.onSurface, p.motion(), Modifier.size(28.dp), id = firstIndex + n, active = { false })
++                        }
++                        Text(tr(p.title), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
++                    }
++                }
++                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
++            }
++        }
+     }
+ }
+ 
+diff --git a/app/src/main/java/com/expressive/keyboard/MainActivity.kt b/app/src/main/java/com/expressive/keyboard/MainActivity.kt
+index 2d41ee6..7cb31a6 100644
+--- a/app/src/main/java/com/expressive/keyboard/MainActivity.kt
++++ b/app/src/main/java/com/expressive/keyboard/MainActivity.kt
+@@ -476,8 +476,9 @@ internal fun SettingsPageScaffold(
+             // 12.0.0 beta 3: the pages that change the look of the keyboard dock its picture here, outside the scrolling part
+             // 12.1.0 beta 92: the Themes page pins a short "Now wearing" strip instead of the big picture
+             if (newLook && bodyReady && page == SettingsPage.THEMES) NowWearingStrip(settings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
++            else if (newLook && bodyReady && page == SettingsPage.SIZE) SizeHero(settings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+             else if (newLook && bodyReady && page in DOCK_PAGES) PreviewDock(settings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+-            if (newLook && bodyReady && page !in CONCEPT_PAGES && page != SettingsPage.ANIMATIONS) SectionChips(sections, pageScroll)
++            if (newLook && bodyReady && page !in CONCEPT_PAGES && page != SettingsPage.ANIMATIONS && page != SettingsPage.SIZE) SectionChips(sections, pageScroll)
+             Column(
+                 modifier = Modifier.fillMaxSize().onPlaced { sections.viewport = it }
+                     .verticalScroll(pageScroll).padding(horizontal = 16.dp).navigationBarsPadding()
+@@ -557,7 +558,7 @@ internal fun SettingsPageScaffold(
+                 Spacer(Modifier.height(if (page in FLOATING_PAGES || ownHeader) 120.dp else 24.dp))
+             }
+         }
+-        if (page in FLOATING_PAGES && !keyboardUp()) FloatingFrame(tabInfo, { tabIndex = it }, Modifier.align(Alignment.BottomCenter), if (showTest) ({ tryOpen = !tryOpen }) else null)
++        if (page in FLOATING_PAGES && !keyboardUp()) FloatingFrame(tabInfo, { tabIndex = it }, Modifier.align(Alignment.BottomCenter), if (showTest) ({ tryOpen = !tryOpen }) else null, themed = page == SettingsPage.THEMES || page == SettingsPage.SIZE)
+         // beta 53: the floating dock of the Settings home (phones)
+         if (ownHeader) HomeDockBar(pageScroll, { sections.viewport }, Modifier.align(Alignment.BottomCenter))
+         if (ownHeader) HomeStatusScrim(Modifier.align(Alignment.TopStart))
+@@ -727,13 +728,8 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) ->
+                         for (p in pins) CategoryTile(p, i++, selected = p == selected || p == selected?.parent, expressive = expressive) { onNavigate(p) }
+                     }
+                 }
+-                if (grid) {
+-                    HomeWideCard(
+-                        Icons.Rounded.Edit, tr("Arrange important settings"),
+-                        uiL("Pin pages to the top, drag into your order", "Закрепите страницы сверху и расставьте по порядку"),
+-                        3, expressive, clock, ord++
+-                    ) { editingPins = true }
+-                } else SettingsSection(null) {
++                // phones: the Arrange pill sits next to the Appearance title
++                if (!grid) SettingsSection(null) {
+                     ActionItem(
+                         Icons.Rounded.Edit, "Arrange important settings", "Pin pages to the top and drag them into your order",
+                         onClick = { editingPins = true }
+@@ -747,7 +743,7 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) ->
+             ).filter { it !in pins }
+             if (looks.isNotEmpty()) {
+                 if (grid) {
+-                    HomeSectionTitle("Внешний вид", clock, ord++)
++                    HomeSectionTitle("Внешний вид", clock, ord++, if (arranger == null) ({ editingPins = true }) else null)
+                     HomeBentoGrid(looks, i, expressive, clock, ord, onNavigate)
+                     ord += looks.size
+                     i += looks.size
+@@ -769,7 +765,8 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) ->
+                 if (grid) {
+                     HomeSectionTitle(title, clock, ord++)
+                     if (title == "Ввод") HomeListGroup(pages, i, expressive, clock, ord, onNavigate)
+-                    else HomeChipFlow(pages, i, expressive, clock, ord, onNavigate)
++                    else if (title == "Инструменты") HomeBlockGrid(pages, i, clock, ord, onNavigate)
++                    else HomeShapeRow(pages, i, clock, ord, onNavigate)
+                     ord += pages.size
+                     i += pages.size
+                     if (showMic) HomeWideCard(
+diff --git a/app/src/main/java/com/expressive/keyboard/MovedSections.kt b/app/src/main/java/com/expressive/keyboard/MovedSections.kt
+index dcfbd07..0aee9aa 100644
+--- a/app/src/main/java/com/expressive/keyboard/MovedSections.kt
++++ b/app/src/main/java/com/expressive/keyboard/MovedSections.kt
+@@ -1,5 +1,12 @@
+ package com.expressive.keyboard
+ 
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Switch
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
+ import android.widget.Toast
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.material.icons.Icons
+@@ -115,46 +122,73 @@ internal fun SafeModeSection() {
+ @Composable
+ internal fun SettingsLookSections() {
+     val context = LocalContext.current
++    val cs = MaterialTheme.colorScheme
+     BetaPrefs.init(context)
+-    var cardMode by remember { mutableStateOf(BetaPrefs.prefs(context).getString(BetaPrefs.CARD_TINT, "mix") ?: "mix") }
++    val prefs = BetaPrefs.prefs(context)
++    var newLook by remember { mutableStateOf(prefs.getBoolean(BetaPrefs.NEW_LOOK, true)) }
++    var fade by remember { mutableStateOf(prefs.getBoolean(BetaPrefs.FADE_TOP_BAR, true)) }
++    var cardMode by remember { mutableStateOf(prefs.getString(BetaPrefs.CARD_TINT, "mix") ?: "mix") }
++    var custom by remember { mutableStateOf(prefs.getInt(BetaPrefs.CARD_COLOR, 0xFFFFE08A.toInt())) }
+     var cardPicker by remember { mutableStateOf(false) }
+-    SettingsSection("Settings look") {
+-        BetaToggle(
+-            Icons.Rounded.Palette, "New settings look",
+-            "Expressive Material 3 layout (tinted section cards, jump bar, bouncy tiles, sliders with minus and plus) on every page except the main menu and About. Applies when you open a page. Off: the look of beta 1",
+-            BetaPrefs.NEW_LOOK, true
+-        )
+-        BetaToggle(
+-            Icons.Rounded.Palette, "Fading top bar",
+-            "The title at the top of a settings page has no solid bar: the page fades out under the clock and the title. The main menu scrolls under it. Applies when you open a page. Off: the old solid bars",
+-            BetaPrefs.FADE_TOP_BAR, true
+-        )
+-        ChoiceItem(
+-            Icons.Rounded.ColorLens, "Section card colour",
+-            "The tint of the big card behind each group of settings. Mixed gives every section its own tone. Applies when you open a page",
++    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(glassSurface(cs.surfaceBright))
++
++    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
++        LookHeading(uiL("Settings look", "Вид настроек"))
++        Column(card.padding(vertical = 8.dp)) {
++            LookToggle(uiL("New settings look", "Новый вид настроек"), uiL("Tinted cards and bouncy tiles", "Цветные карточки и живые плитки"), newLook) {
++                newLook = it
++                BetaPrefs.setBool(context, BetaPrefs.NEW_LOOK, it)
++            }
++            LookToggle(uiL("Fading top bar", "Прозрачная шапка"), uiL("Page fades under the title", "Страница тает под заголовком"), fade) {
++                fade = it
++                BetaPrefs.setBool(context, BetaPrefs.FADE_TOP_BAR, it)
++            }
++        }
++        LookHeading(uiL("Section card colour", "Цвет карточек"))
++        Row(card.padding(horizontal = 8.dp, vertical = 12.dp)) {
+             listOf(
+-                "mix" to "Mixed", "primary" to "Accent", "secondary" to "Soft",
+-                "tertiary" to "Warm", "neutral" to "Neutral", "custom" to "My colour"
+-            ),
+-            cardMode
+-        ) {
+-            cardMode = it
+-            BetaPrefs.setString(context, BetaPrefs.CARD_TINT, it)
+-            if (it == "custom") cardPicker = true
++                Triple("mix", uiL("Mixed", "Разные"), cs.inversePrimary), Triple("primary", uiL("Accent", "Акцент"), cs.primary),
++                Triple("secondary", uiL("Soft", "Мягкий"), cs.secondaryContainer), Triple("tertiary", uiL("Warm", "Тёплый"), cs.tertiaryContainer),
++                Triple("neutral", uiL("Neutral", "Серый"), cs.outlineVariant), Triple("custom", uiL("Mine", "Свой"), Color(custom))
++            ).forEach { (id, label, color) ->
++                val on = cardMode == id
++                val shape = if (on) RoundedCornerShape(14.dp) else CircleShape
++                Column(
++                    Modifier.weight(1f).clickable {
++                        cardMode = id
++                        BetaPrefs.setString(context, BetaPrefs.CARD_TINT, id)
++                        if (id == "custom") cardPicker = true
++                    },
++                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
++                ) {
++                    Box(Modifier.size(40.dp).clip(shape).background(color).then(if (on) Modifier.border(3.dp, cs.onSurface, shape) else Modifier))
++                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
++                }
++            }
+         }
+-        if (cardMode == "custom") ActionItem(Icons.Rounded.Palette, "Pick the card colour", null, onClick = { cardPicker = true })
++        LookHeading(uiL("App icon", "Значок"))
++        Column(card) { AppIconPicker() }
+     }
+-    if (cardPicker) ColorPickerDialog(
+-        "Section card colour", BetaPrefs.prefs(context).getInt(BetaPrefs.CARD_COLOR, 0xFFFFE08A.toInt()),
+-        allowAuto = false, onDismiss = { cardPicker = false }
+-    ) { c ->
++    if (cardPicker) ColorPickerDialog("Section card colour", custom, allowAuto = false, onDismiss = { cardPicker = false }) { c ->
++        custom = c
+         BetaPrefs.setInt(context, BetaPrefs.CARD_COLOR, c)
+         cardPicker = false
+     }
++}
+ 
+-    // ---- 12.0.0 beta 4: the app icon
+-    SettingsSection("App icon") {
+-        AppIconPicker()
++@Composable
++private fun LookHeading(text: String) {
++    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
++}
++
++@Composable
++private fun LookToggle(title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit) {
++    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
++        Column(Modifier.weight(1f)) {
++            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
++            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
++        }
++        Switch(checked = on, onCheckedChange = onChange)
+     }
+ }
+ 
+diff --git a/app/src/main/java/com/expressive/keyboard/PlayfulM3.kt b/app/src/main/java/com/expressive/keyboard/PlayfulM3.kt
+index 5353864..9909b66 100644
+--- a/app/src/main/java/com/expressive/keyboard/PlayfulM3.kt
++++ b/app/src/main/java/com/expressive/keyboard/PlayfulM3.kt
+@@ -91,14 +91,15 @@ internal val LocalRowCorners = compositionLocalOf { true to true }
+ internal object PageFab { var items by mutableStateOf<List<PluginMoreItem>>(emptyList()) }
+ 
+ @Composable
+-internal fun FloatingFrame(info: PageTabsInfo?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, onTry: (() -> Unit)? = null) {
++internal fun FloatingFrame(info: PageTabsInfo?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, onTry: (() -> Unit)? = null, themed: Boolean = false) {
+     val cs = MaterialTheme.colorScheme
+     var open by remember { mutableStateOf(false) }
+     val items = PageFab.items
+     // beta 58: the bar colours of the Plugins page on every page: a soft bar, the open tab in the accent colour
+-    val barColor = cs.surfaceContainerHighest
+-    val barInk = cs.onSurface
+-    val pill = cs.primary
++    val barColor = if (themed) cs.inverseSurface else cs.surfaceContainerHighest
++    val barInk = if (themed) cs.inverseOnSurface else cs.onSurface
++    val pill = if (themed) cs.primaryContainer else cs.primary
++    val pillInk = if (themed) cs.onPrimaryContainer else cs.onPrimary
+     if (items.isEmpty()) open = false
+     val turn = animateFloatAsState(if (open) 135f else 0f, spring(dampingRatio = 0.45f, stiffness = 350f), label = "fabTurn")
+     Column(modifier.navigationBarsPadding().padding(16.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+@@ -118,12 +119,17 @@ internal fun FloatingFrame(info: PageTabsInfo?, onSelect: (Int) -> Unit, modifie
+                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                     info.tabs.forEachIndexed { i, tab ->
+                         val on = i == info.selected
+-                        val grow = animateFloatAsState(if (!on) 1f else if (info.tabs.size < 4) 1.5f else 2.2f, spring(dampingRatio = 0.55f, stiffness = 400f), label = "tabGrow")
++                        val grow = animateFloatAsState(if (!on) 1f else if (themed) 1.4f else if (info.tabs.size < 4) 1.5f else 2.2f, spring(dampingRatio = 0.55f, stiffness = 400f), label = "tabGrow")
+                         Surface(onClick = { open = false; onSelect(i) }, modifier = Modifier.weight(grow.value).height(52.dp), shape = CircleShape,
+-                            color = if (on) pill else Color.Transparent, contentColor = if (on) cs.onPrimary else barInk) {
++                            color = if (on) pill else Color.Transparent, contentColor = if (on) pillInk else barInk) {
+                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+-                                Icon(tab.icon, tr(tab.label).takeIf { !on && info.tabs.size >= 4 }, Modifier.size(18.dp))
+-                                if (on || info.tabs.size < 4) Text(tr(tab.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
++                                if (themed) {
++                                    val word = if (tab.label == "Темы") uiL("Themes", "Темы") else if (tab.label == "Свои") uiL("Custom", "Свои") else tr(tab.label)
++                                    Text(word, style = MaterialTheme.typography.labelLarge, maxLines = 1)
++                                } else {
++                                    Icon(tab.icon, tr(tab.label).takeIf { !on && info.tabs.size >= 4 }, Modifier.size(18.dp))
++                                    if (on || info.tabs.size < 4) Text(tr(tab.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
++                                }
+                             }
+                         }
+                     }
+diff --git a/app/src/main/java/com/expressive/keyboard/SettingsAppearance.kt b/app/src/main/java/com/expressive/keyboard/SettingsAppearance.kt
+index 7e971e6..3677854 100644
+--- a/app/src/main/java/com/expressive/keyboard/SettingsAppearance.kt
++++ b/app/src/main/java/com/expressive/keyboard/SettingsAppearance.kt
+@@ -523,113 +523,6 @@ internal fun ColorsPage(settings: KeyboardSettings) {
+ 
+ // ----------------------------------------------------------------------- клавиши
+ 
+-@Composable
+-internal fun KeyboardSizePage(settings: KeyboardSettings) {
+-    val context = LocalContext.current
+-    val tabs = LocalPageTabs.current
+-    val tall = LocalConfiguration.current.smallestScreenWidthDp >= 600
+-    // the picture belongs to the first tab (Size); the Position and Profiles tabs start with their own sections
+-    // beta 54: with the new look the preview is pinned above the page, so the card here would be a second one
+-    if (!LocalNewLook.current && (tabs == null || tabs.shows("Клавиши: размер и форма"))) SizeLivePreview(settings)
+-    SettingsSection("Клавиши: размер и форма") {
+-        GridTiles(3, listOfNotNull(
+-            // на планшете (от 600 dp) клавиши можно сделать заметно выше
+-            sliderCell("Высота клавиш", settings.keyHeightDp, 32f..(if (tall) 96f else 68f), { "${it.roundToInt()} dp" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("key_height_dp", v) } }),
+-            sliderCell("Скругление клавиш", settings.cornerRadiusDp, 6f..30f, { "${it.roundToInt()} dp" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("corner_radius_dp", v) } }),
+-            sliderCell("Промежуток между клавишами", settings.keySpacingDp, 2f..8f, { "${it.roundToInt()} dp" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("key_spacing_dp", v) } }),
+-            sliderCell("Промежуток между рядами", settings.rowSpacingDp, 2f..12f, { "${it.roundToInt()} dp" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("row_spacing_dp", v) } }),
+-            sliderCell("Размер букв", settings.keyLabelScale, 0.7f..1.4f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("key_label_scale", v) } }),
+-            sliderCell("Ширина клавиши ввода", settings.enterWidth, 1f..1.8f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("enter_width", v) } }),
+-            if (settings.showNumberRow) sliderCell("Высота ряда цифр", settings.numberRowScale, 0.6f..1.1f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("number_row_scale", v) } }) else null
+-        ))
+-    }
+-    if (settings.showEmojiKey) SettingsSection("Кнопка эмодзи: размер и место") {
+-        EmojiStripPreview(settings)
+-        GridTiles(2, listOf(
+-            sliderCell("Ширина кнопки эмодзи", settings.emojiKeyWidth, 0.7f..2.2f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("emoji_key_width", v) } }),
+-            sliderCell("Размер значка эмодзи", settings.emojiKeyIconScale, 0.7f..1.8f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("emoji_key_icon_scale", v) } })
+-        ))
+-        OptionPillCard(
+-            "Где стоит кнопка эмодзи", "Нижний ряд: ширина пробела подстраивается сама",
+-            listOf("DEFAULT" to "Рядом с языком", "START" to "Первой в ряду", "AFTER_SPACE" to "После пробела"), settings.emojiKeyPos
+-        ) { v -> KeyboardPrefs.edit(context) { putString("emoji_key_pos", v) } }
+-        ActionCard(Icons.Rounded.RestartAlt, "Сбросить кнопку эмодзи", "Ширина, значок и место — как по умолчанию", onClick = {
+-            KeyboardPrefs.edit(context) {
+-                putFloat("emoji_key_width", 1f)
+-                putFloat("emoji_key_icon_scale", 1f)
+-                putString("emoji_key_pos", "DEFAULT")
+-            }
+-        }, trailing = {})
+-    }
+-    SettingsSection("Рамка и отступы клавиатуры") {
+-        FramePreview(settings)
+-        GridTiles(2, listOf(
+-            sliderCell("Ширина клавиатуры", settings.keyboardWidth, 0.5f..1f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("keyboard_width", if (v > 0.98f) 1f else v) } }),
+-            sliderCell("Отступы по бокам", settings.sidePaddingDp, 0f..32f, { "${it.roundToInt()} dp" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("side_padding_dp", v) } }),
+-            sliderCell("Отступ снизу", settings.bottomOffsetDp, BOTTOM_OFFSET_RANGE, { "${it.roundToInt()} dp" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("bottom_offset_dp", v) } }),
+-            sliderCell("Размер клавиатуры в альбомной", settings.landscapeScale, 0.7f..1.8f, { "${(it * 100).roundToInt()}%" },
+-                { v -> KeyboardPrefs.edit(context) { putFloat("landscape_scale", v) } })
+-        ))
+-    }
+-    SettingsSection("Панель над клавишами") {
+-        BarPreview(settings.headerHeightDp, settings.topBarHeightDp)
+-        TopBarSizeTiles(settings)
+-    }
+-    SettingsSection("Масштаб клавиатуры (DPI)") {
+-        DpiCard(settings.customDpi.toString(), context.resources.displayMetrics.densityDpi) { v ->
+-            KeyboardPrefs.edit(context) { putInt("custom_dpi", v.toIntOrNull() ?: 0) }
+-        }
+-        SliderCard(
+-            Icons.Rounded.Straighten, "Своё значение DPI",
+-            if (settings.customDpi == 0) 160f else settings.customDpi.toFloat(), 160f..640f,
+-            { if (it <= 165f) tr("Как в системе") else "${it.roundToInt()} dpi" },
+-            { v -> KeyboardPrefs.edit(context) { putInt("custom_dpi", if (v <= 165f) 0 else (v / 10f).roundToInt() * 10) } }
+-        )
+-    }
+-    SettingsSection("Режим одной руки") {
+-        OneHandCard(settings.oneHanded) { v -> KeyboardPrefs.edit(context) { putString("one_handed", v) } }
+-        SliderCard(
+-            Icons.Rounded.Straighten, "Ширина клавиатуры", settings.oneHandedWidth, 0.55f..0.9f,
+-            { "${(it * 100).roundToInt()}%" },
+-            { v -> KeyboardPrefs.edit(context) { putFloat("one_handed_w", v) } }
+-        )
+-    }
+-    SettingsSection("Плавающая клавиатура") {
+-        FloatingPreview()
+-        ToggleCard(
+-            Icons.Rounded.PictureInPictureAlt, "Плавающая клавиатура",
+-            "Небольшое окно поверх приложения: перетаскивайте за полоску сверху. Также включается кнопкой на панели инструментов",
+-            settings.floating
+-        ) { KeyboardPrefs.edit(context) { putBoolean("floating_keyboard", it) } }
+-        AnimatedVisibility(settings.floating) {
+-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+-                SliderCard(
+-                    Icons.Rounded.Straighten, "Ширина плавающей клавиатуры", settings.floatWidth, 0.5f..1f,
+-                    { "${(it * 100).roundToInt()}%" },
+-                    { v -> KeyboardPrefs.edit(context) { putFloat("float_width", v) } }
+-                )
+-                SliderCard(
+-                    Icons.Rounded.Height, "Высота клавиш плавающей клавиатуры", settings.floatKeyHeightDp, 28f..68f,
+-                    { "${it.roundToInt()} dp" },
+-                    { v -> KeyboardPrefs.edit(context) { putFloat("float_key_height_dp", v) } }
+-                )
+-            }
+-        }
+-    }
+-}
+-
+ @Composable
+ internal fun KeysPage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> Unit) {
+     val context = LocalContext.current
+diff --git a/app/src/main/java/com/expressive/keyboard/SettingsExtras.kt b/app/src/main/java/com/expressive/keyboard/SettingsExtras.kt
+index 7acda1d..64713b4 100644
+--- a/app/src/main/java/com/expressive/keyboard/SettingsExtras.kt
++++ b/app/src/main/java/com/expressive/keyboard/SettingsExtras.kt
+@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
+ 
+ internal fun hhmm(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
+ 
+-private fun readLimited(input: InputStream, limit: Int): ByteArray {
++internal fun readLimited(input: InputStream, limit: Int): ByteArray {
+     val out = ByteArrayOutputStream()
+     val buf = ByteArray(8192)
+     while (out.size() <= limit) {
+@@ -359,101 +359,6 @@ internal fun SaveThemeAction() {
+ 
+ // ---------------------------------------------------------------------------------------------- layout profiles
+ 
+-@Composable
+-internal fun LayoutProfilesPage() {
+-    val context = LocalContext.current
+-    var tick by remember { mutableIntStateOf(0) }
+-    val names = remember(tick) { LayoutProfiles.names(context) }
+-    var naming by remember { mutableStateOf(false) }
+-    var exporting by remember { mutableStateOf<String?>(null) }
+-    var confirmDelete by remember { mutableStateOf<String?>(null) }
+-
+-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+-        val name = exporting
+-        exporting = null
+-        if (uri != null && name != null) {
+-            val ok = runCatching {
+-                val text = LayoutProfiles.export(context, name) ?: error("missing")
+-                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("no stream")
+-            }.isSuccess
+-            Toast.makeText(context, if (ok) tr("Profile exported") else tr("Export failed"), Toast.LENGTH_SHORT).show()
+-        }
+-    }
+-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+-        if (uri != null) {
+-            val result = runCatching {
+-                val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it, 70_000) } ?: error("Could not open the file")
+-                LayoutProfiles.import(context, String(bytes)).getOrThrow()
+-            }
+-            result.onSuccess { Toast.makeText(context, tr("Imported: {0}", it), Toast.LENGTH_SHORT).show() }
+-                .onFailure { Toast.makeText(context, tr("Import failed: {0}", it.message ?: ""), Toast.LENGTH_LONG).show() }
+-            tick++
+-        }
+-    }
+-
+-    InfoBanner(
+-        Icons.Rounded.Straighten,
+-        "A profile saves your key size, gaps, margins, one-hand and floating setup, DPI and emoji key. Colours and themes are not part of it."
+-    )
+-    SettingsSection("Your profiles") {
+-        if (names.isEmpty()) {
+-            EmptyStateCard(
+-                Icons.Rounded.Add, "No profiles yet", "Save the current layout and switch back any time",
+-                "Save the current layout as a profile"
+-            ) { naming = true }
+-        } else {
+-            for (n in names) {
+-                ActionCard(
+-                    Icons.Rounded.Straighten, n, "Tap to switch to it",
+-                    onClick = {
+-                        val ok = LayoutProfiles.apply(context, n)
+-                        Toast.makeText(context, if (ok) tr("Applied: {0}", n) else tr("This profile is empty"), Toast.LENGTH_SHORT).show()
+-                    },
+-                    trailing = {
+-                        Row {
+-                            IconButton(onClick = { exporting = n; exportLauncher.launch("layout-$n.json") }) {
+-                                Icon(Icons.Rounded.Share, tr("Export"))
+-                            }
+-                            IconButton(onClick = { confirmDelete = n }) {
+-                                Icon(Icons.Rounded.DeleteOutline, tr("Удалить"), tint = MaterialTheme.colorScheme.error)
+-                            }
+-                        }
+-                    }
+-                )
+-            }
+-            ActionCard(Icons.Rounded.Save, "Save the current layout as a profile", null, onClick = { naming = true }, trailing = {})
+-        }
+-    }
+-    SettingsSection("Share a profile") {
+-        ActionCard(
+-            Icons.Rounded.FileDownload, "Import a profile file", "From a friend. Only layout values are read from it",
+-            onClick = { importLauncher.launch(arrayOf("*/*")) }
+-        )
+-        GroupItem {
+-            Text(
+-                tr("To send a profile to a friend, use the share button on its card."),
+-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+-                style = MaterialTheme.typography.bodyMedium,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
+-            )
+-        }
+-    }
+-    if (naming) NameDialog("Name this profile", { naming = false }) { name ->
+-        naming = false
+-        if (LayoutProfiles.save(context, name)) tick++ else Toast.makeText(context, tr("Could not save: empty name or too many profiles"), Toast.LENGTH_LONG).show()
+-    }
+-    confirmDelete?.let { n ->
+-        AlertDialog(
+-            onDismissRequest = { confirmDelete = null },
+-            title = { Text(tr("Удалить «{0}»?", n)) },
+-            confirmButton = {
+-                Button(onClick = { LayoutProfiles.delete(context, n); confirmDelete = null; tick++ }) { Text(tr("Удалить")) }
+-            },
+-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Отмена")) } }
+-        )
+-    }
+-}
+-
+ // ---------------------------------------------------------------------------------------------- typing stats
+ 
+ @Composable
+diff --git a/app/src/main/java/com/expressive/keyboard/SizeRedesign.kt b/app/src/main/java/com/expressive/keyboard/SizeRedesign.kt
+new file mode 100644
+index 0000000..9d14b04
+--- /dev/null
++++ b/app/src/main/java/com/expressive/keyboard/SizeRedesign.kt
+@@ -0,0 +1,521 @@
++package com.expressive.keyboard
++
++import android.net.Uri
++import android.widget.Toast
++import androidx.activity.compose.rememberLauncherForActivityResult
++import androidx.activity.result.contract.ActivityResultContracts
++import androidx.compose.animation.AnimatedVisibility
++import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.foundation.*
++import androidx.compose.foundation.gestures.detectHorizontalDragGestures
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.rounded.*
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.BiasAlignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.PathEffect
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.platform.LocalConfiguration
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.semantics.*
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.*
++import kotlin.math.roundToInt
++
++// ============================================================================
++// 12.2.2D: Size and position, redesigned. A live diagram of your layout pinned on top, full-width drag bars instead of
++// the small tiles, a sliding phone for one-handed mode and profile cards. Every setting is the same one as before.
++// ============================================================================
++
++private fun pct(v: Float) = "${(v * 100).roundToInt()}%"
++private fun dpText(v: Float) = "${v.roundToInt()} dp"
++
++private fun android.content.Context.putF(key: String, v: Float) = KeyboardPrefs.edit(this) { putFloat(key, v) }
++
++// ------------------------------------------------------------------------------------------------ pinned hero
++
++/** The layout as a little drawing that bounces when a setting changes. Tap the card to try typing. */
++@Composable
++internal fun SizeHero(settings: KeyboardSettings, modifier: Modifier = Modifier) {
++    val cs = MaterialTheme.colorScheme
++    var typing by rememberSaveable { mutableStateOf(false) }
++    val bouncy = spring<Float>(dampingRatio = 0.55f, stiffness = 260f)
++    val floating = settings.floating
++    val one = settings.oneHanded
++    val keyDp = if (floating) settings.floatKeyHeightDp else settings.keyHeightDp
++    val width by animateFloatAsState(
++        if (floating) settings.floatWidth * 0.8f else if (one != "OFF") settings.oneHandedWidth else settings.keyboardWidth, bouncy, label = "heroW"
++    )
++    val side by animateFloatAsState(if (!floating && one == "LEFT") 0f else if (!floating && one == "RIGHT") 1f else 0.5f, bouncy, label = "heroSide")
++    val tall by animateFloatAsState(((keyDp - 28f) / 68f).coerceIn(0f, 1f), bouncy, label = "heroH")
++    val lift by animateFloatAsState(if (floating) 1f else 0f, bouncy, label = "heroLift")
++    val round by animateFloatAsState(settings.cornerRadiusDp, bouncy, label = "heroR")
++    val gapDp by animateFloatAsState(settings.keySpacingDp, bouncy, label = "heroGap")
++    val screen = cs.surface
++    val key = cs.surfaceContainerHighest
++    val accent = cs.primary
++
++    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++        Row(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.primary)
++                .clickable(onClickLabel = uiL("Try typing", "Печатать")) { typing = !typing }.padding(14.dp),
++            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
++        ) {
++            Canvas(Modifier.size(128.dp, 84.dp).clip(RoundedCornerShape(20.dp)).background(screen)) {
++                val gap = gapDp.dp.toPx() * 0.4f
++                val rowH = size.height * (0.08f + 0.13f * tall)
++                val kw = (size.width - 8.dp.toPx()) * width
++                val left = 4.dp.toPx() + (size.width - 8.dp.toPx() - kw) * side
++                var y = size.height - 4 * rowH - 3 * gap - 4.dp.toPx() - lift * size.height * 0.16f
++                val r = CornerRadius(round.dp.toPx() * 0.22f)
++                for (count in listOf(10, 9, 7)) {
++                    val cell = (kw - gap * 9) / 10
++                    var x = left + (kw - cell * count - gap * (count - 1)) / 2
++                    repeat(count) {
++                        drawRoundRect(key, Offset(x, y), Size(cell, rowH), r)
++                        x += cell + gap
++                    }
++                    y += rowH + gap
++                }
++                var x = left
++                listOf(0.18f, 0.6f, 0.22f).forEachIndexed { i, part ->
++                    val w = (kw - 2 * gap) * part
++                    drawRoundRect(if (i == 2) accent else key, Offset(x, y), Size(w, rowH), r)
++                    x += w + gap
++                }
++            }
++            Column(Modifier.weight(1f)) {
++                Text(uiL("${dpText(keyDp)} keys", "Клавиши ${dpText(keyDp)}"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = cs.onPrimary)
++                Text(
++                    when {
++                        floating -> uiL("Floating", "Плавающая")
++                        one == "LEFT" -> uiL("One hand, left", "Одной рукой, слева")
++                        one == "RIGHT" -> uiL("One hand, right", "Одной рукой, справа")
++                        else -> uiL("${pct(settings.keyboardWidth)} wide", "Ширина ${pct(settings.keyboardWidth)}")
++                    },
++                    style = MaterialTheme.typography.bodyMedium, color = cs.onPrimary
++                )
++                Text(uiL("Tap to try", "Нажмите, чтобы проверить"), style = MaterialTheme.typography.labelMedium, color = cs.onPrimary.copy(alpha = 0.8f))
++            }
++        }
++        AnimatedVisibility(typing) {
++            val dark = keyboardIsDark(settings)
++            val plugin = PluginRepository.skinPlugin(settings)
++            val base = plugin?.skin
++            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(glassSurface(cs.surfaceBright))) {
++                if (plugin != null && base != null) {
++                    val skin = remember(plugin, settings.skinOptions, settings.userAccent, settings.colorAccentText, settings.keyOpacity, dark) {
++                        runCatching { ThemeOptions.build(plugin, base, ThemeOptions.values(settings, plugin.id), settings, dark) }.getOrNull()
++                    }
++                    SkinMiniPreview(skin, settings, Modifier.fillMaxWidth().height(170.dp).padding(12.dp), interactive = true)
++                } else LiveKeyboardPreview(settings, Modifier.padding(12.dp))
++            }
++        }
++    }
++}
++
++// ------------------------------------------------------------------------------------------------ parts
++
++@Composable
++private fun SizeHeading(text: String) {
++    Text(text, Modifier.padding(start = 8.dp, top = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
++}
++
++@Composable
++private fun SizeCard(content: @Composable ColumnScope.() -> Unit) {
++    Column(
++        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(glassSurface(MaterialTheme.colorScheme.surfaceBright)).padding(10.dp),
++        verticalArrangement = Arrangement.spacedBy(8.dp), content = content
++    )
++}
++
++/** A thick slider: the whole bar is the handle. It grows while you hold it and saves when you let go. */
++@Composable
++private fun DragBar(label: String, value: Float, range: ClosedFloatingPointRange<Float>, format: (Float) -> String, onCommit: (Float) -> Unit) {
++    val cs = MaterialTheme.colorScheme
++    var local by remember(value) { mutableStateOf(value.coerceIn(range.start, range.endInclusive)) }
++    var held by remember { mutableStateOf(false) }
++    val commit by rememberUpdatedState(onCommit)
++    val height by animateDpAsState(if (held) 70.dp else 58.dp, spring(dampingRatio = 0.45f, stiffness = 500f), label = "barH")
++    val corner by animateDpAsState(if (held) 16.dp else 29.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "barR")
++    val span = range.endInclusive - range.start
++    fun at(x: Float, w: Int) = (range.start + span * (x / w.coerceAtLeast(1))).coerceIn(range.start, range.endInclusive)
++    val fill = cs.primaryContainer
++    val handle = cs.primary
++    Box(
++        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(corner)).background(cs.surfaceContainer)
++            .pointerInput(range, value) { detectTapGestures { local = at(it.x, size.width); commit(local) } }
++            .pointerInput(range, value) {
++                detectHorizontalDragGestures(
++                    onDragStart = { held = true; local = at(it.x, size.width) },
++                    onDragEnd = { held = false; commit(local) },
++                    onDragCancel = { held = false; commit(local) }
++                ) { change, _ ->
++                    change.consume()
++                    local = at(change.position.x, size.width)
++                }
++            }
++            .drawBehind {
++                val x = size.width * ((local - range.start) / span)
++                drawRect(fill, size = Size(x, size.height))
++                val w = 6.dp.toPx()
++                drawRoundRect(handle, Offset((x - w).coerceAtLeast(4.dp.toPx()), size.height * 0.2f), Size(w, size.height * 0.6f), CornerRadius(w))
++            }
++            .semantics {
++                contentDescription = label
++                progressBarRangeInfo = ProgressBarRangeInfo(local, range)
++                setProgress { commit(it.coerceIn(range.start, range.endInclusive)); true }
++            }
++    ) {
++        Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
++            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = cs.onSurface, maxLines = 2)
++            Text(format(local), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.onSurface)
++        }
++    }
++}
++
++@Composable
++private fun SizePills(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
++    val cs = MaterialTheme.colorScheme
++    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++        options.forEach { (id, label) ->
++            val on = id == selected
++            val corner by animateDpAsState(if (on) 18.dp else 29.dp, label = "pillR")
++            Box(
++                Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(corner)).background(if (on) cs.primary else cs.surfaceContainer)
++                    .clickable { onSelect(id) }.padding(horizontal = 6.dp),
++                contentAlignment = Alignment.Center
++            ) {
++                Text(
++                    label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
++                    color = if (on) cs.onPrimary else cs.onSurface, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun SizeButton(label: String, bg: Color, fg: Color, onClick: () -> Unit) {
++    Box(Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
++        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg)
++    }
++}
++
++/** Real-size keys that follow height, corner, gaps, letter size and Enter width. */
++@Composable
++private fun KeySpecimen(settings: KeyboardSettings) {
++    val cs = MaterialTheme.colorScheme
++    val bouncy = spring<Dp>(dampingRatio = 0.5f, stiffness = 300f)
++    val h by animateDpAsState(settings.keyHeightDp.dp, bouncy, label = "specH")
++    val r by animateDpAsState(settings.cornerRadiusDp.dp, bouncy, label = "specR")
++    val gap by animateDpAsState(settings.keySpacingDp.dp, bouncy, label = "specGap")
++    val rowGap by animateDpAsState(settings.rowSpacingDp.dp, bouncy, label = "specRow")
++    SizeCard {
++        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(rowGap.coerceAtLeast(0.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
++            listOf("qwe", "asd").forEachIndexed { row, letters ->
++                Row(horizontalArrangement = Arrangement.spacedBy(gap.coerceAtLeast(0.dp))) {
++                    letters.forEach { c ->
++                        Box(Modifier.size(44.dp, h).clip(RoundedCornerShape(r.coerceAtLeast(0.dp))).background(cs.surfaceContainer), contentAlignment = Alignment.Center) {
++                            Text(c.toString(), fontSize = (22 * settings.keyLabelScale).sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
++                        }
++                    }
++                    Box(
++                        Modifier.size(54.dp * settings.enterWidth, h).clip(RoundedCornerShape(r.coerceAtLeast(0.dp)))
++                            .background(if (row == 1) cs.primary else cs.surfaceContainer),
++                        contentAlignment = Alignment.Center
++                    ) { if (row == 1) Icon(Icons.Rounded.KeyboardReturn, null, tint = cs.onPrimary) }
++                }
++            }
++        }
++    }
++}
++
++/** A phone whose keyboard slides to the side you pick. */
++@Composable
++private fun OneHandStage(settings: KeyboardSettings) {
++    val cs = MaterialTheme.colorScheme
++    val bouncy = spring<Float>(dampingRatio = 0.5f, stiffness = 220f)
++    val one = settings.oneHanded
++    val bias by animateFloatAsState(if (one == "LEFT") -1f else if (one == "RIGHT") 1f else 0f, bouncy, label = "oneBias")
++    val width by animateFloatAsState(if (one == "OFF") 1f else settings.oneHandedWidth, bouncy, label = "oneW")
++    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
++        Box(Modifier.size(150.dp, 190.dp).clip(RoundedCornerShape(30.dp)).background(cs.inverseSurface).padding(8.dp)) {
++            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(23.dp)).background(cs.surface).padding(6.dp)) {
++                Column(
++                    Modifier.align(BiasAlignment(bias.coerceIn(-1f, 1f), 1f)).fillMaxWidth(width.coerceIn(0.4f, 1f))
++                        .clip(RoundedCornerShape(16.dp)).background(cs.primaryContainer).padding(5.dp),
++                    verticalArrangement = Arrangement.spacedBy(3.dp)
++                ) {
++                    repeat(3) {
++                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
++                            repeat(5) { Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(cs.primary)) }
++                        }
++                    }
++                }
++            }
++        }
++    }
++}
++
++// ------------------------------------------------------------------------------------------------ Size and Position tabs
++
++@Composable
++internal fun KeyboardSizePage(settings: KeyboardSettings) {
++    val context = LocalContext.current
++    val cs = MaterialTheme.colorScheme
++    val tabs = LocalPageTabs.current
++    val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
++    val sizeTab = tabs == null || tabs.shows("Клавиши: размер и форма")
++    val placeTab = tabs == null || tabs.shows("Режим одной руки")
++    // with the new look the hero is pinned above the page (MainActivity)
++    if (!LocalNewLook.current && (sizeTab || placeTab)) SizeHero(settings)
++
++    if (sizeTab) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        SizeHeading(tr("Клавиши: размер и форма"))
++        KeySpecimen(settings)
++        SizeCard {
++            DragBar(tr("Высота клавиш"), settings.keyHeightDp, 32f..(if (tablet) 96f else 68f), ::dpText) { context.putF("key_height_dp", it) }
++            DragBar(tr("Скругление клавиш"), settings.cornerRadiusDp, 6f..30f, ::dpText) { context.putF("corner_radius_dp", it) }
++            DragBar(tr("Промежуток между клавишами"), settings.keySpacingDp, 2f..8f, ::dpText) { context.putF("key_spacing_dp", it) }
++            DragBar(tr("Промежуток между рядами"), settings.rowSpacingDp, 2f..12f, ::dpText) { context.putF("row_spacing_dp", it) }
++            DragBar(tr("Размер букв"), settings.keyLabelScale, 0.7f..1.4f, ::pct) { context.putF("key_label_scale", it) }
++            DragBar(tr("Ширина клавиши ввода"), settings.enterWidth, 1f..1.8f, ::pct) { context.putF("enter_width", it) }
++            if (settings.showNumberRow) DragBar(tr("Высота ряда цифр"), settings.numberRowScale, 0.6f..1.1f, ::pct) { context.putF("number_row_scale", it) }
++        }
++
++        if (settings.showEmojiKey) {
++            SizeHeading(tr("Кнопка эмодзи: размер и место"))
++            EmojiStripPreview(settings)
++            SizeCard {
++                DragBar(tr("Ширина кнопки эмодзи"), settings.emojiKeyWidth, 0.7f..2.2f, ::pct) { context.putF("emoji_key_width", it) }
++                DragBar(tr("Размер значка эмодзи"), settings.emojiKeyIconScale, 0.7f..1.8f, ::pct) { context.putF("emoji_key_icon_scale", it) }
++                SizePills(
++                    listOf("DEFAULT" to tr("Рядом с языком"), "START" to tr("Первой в ряду"), "AFTER_SPACE" to tr("После пробела")), settings.emojiKeyPos
++                ) { v -> KeyboardPrefs.edit(context) { putString("emoji_key_pos", v) } }
++                SizeButton(tr("Сбросить кнопку эмодзи"), cs.primaryContainer, cs.onPrimaryContainer) {
++                    KeyboardPrefs.edit(context) {
++                        putFloat("emoji_key_width", 1f)
++                        putFloat("emoji_key_icon_scale", 1f)
++                        putString("emoji_key_pos", "DEFAULT")
++                    }
++                }
++            }
++        }
++
++        SizeHeading(tr("Рамка и отступы клавиатуры"))
++        FramePreview(settings)
++        SizeCard {
++            DragBar(tr("Ширина клавиатуры"), settings.keyboardWidth, 0.5f..1f, ::pct) { context.putF("keyboard_width", if (it > 0.98f) 1f else it) }
++            DragBar(tr("Отступы по бокам"), settings.sidePaddingDp, 0f..32f, ::dpText) { context.putF("side_padding_dp", it) }
++            DragBar(tr("Отступ снизу"), settings.bottomOffsetDp, BOTTOM_OFFSET_RANGE, ::dpText) { context.putF("bottom_offset_dp", it) }
++            DragBar(tr("Размер клавиатуры в альбомной"), settings.landscapeScale, 0.7f..1.8f, ::pct) { context.putF("landscape_scale", it) }
++        }
++
++        SizeHeading(tr("Панель над клавишами"))
++        BarPreview(settings.headerHeightDp, settings.topBarHeightDp)
++        SizeCard {
++            DragBar(tr("Толщина верхней панели"), settings.headerHeightDp, 40f..60f, ::dpText) { context.putF("header_height_dp", it) }
++            DragBar(tr("Высота строки вставки"), settings.topBarHeightDp, 28f..80f, ::dpText) { context.putF("top_bar_height_dp", it) }
++            DragBar(tr("Масштаб полосы (DPI)"), settings.topBarScale, 0.7f..1.5f, ::pct) { context.putF("top_bar_scale", it) }
++            DragBar(tr("Отступы полосы по бокам"), settings.topBarSideDp, 0f..96f, ::dpText) { context.putF("top_bar_side_dp", it) }
++            DragBar(tr("Отступ полосы сверху"), settings.topBarTopDp, 0f..16f, ::dpText) { context.putF("top_bar_top_dp", it) }
++            DragBar(tr("Скругление снизу"), settings.topBarRoundBottomDp, 0f..48f, ::dpText) { context.putF("top_bar_round_bottom_dp", it) }
++            DragBar(tr("Скругление сверху"), settings.topBarRoundTopDp, 0f..48f, ::dpText) { context.putF("top_bar_round_top_dp", it) }
++            SizeButton(tr("Reset"), cs.primaryContainer, cs.onPrimaryContainer) {
++                KeyboardPrefs.edit(context) {
++                    putFloat("top_bar_height_dp", 40f)
++                    putFloat("top_bar_scale", 1f)
++                    putFloat("top_bar_side_dp", 0f)
++                    putFloat("top_bar_top_dp", 0f)
++                    putFloat("top_bar_round_bottom_dp", 28f)
++                    putFloat("top_bar_round_top_dp", 0f)
++                }
++            }
++        }
++    }
++
++    if (placeTab) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        SizeHeading(tr("Режим одной руки"))
++        SizeCard {
++            OneHandStage(settings)
++            SizePills(listOf("OFF" to tr("Выкл"), "LEFT" to tr("Слева"), "RIGHT" to tr("Справа")), settings.oneHanded) { v ->
++                KeyboardPrefs.edit(context) { putString("one_handed", v) }
++            }
++            DragBar(tr("Ширина клавиатуры"), settings.oneHandedWidth, 0.55f..0.9f, ::pct) { context.putF("one_handed_w", it) }
++        }
++
++        SizeHeading(tr("Плавающая клавиатура"))
++        Row(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.inverseSurface)
++                .padding(horizontal = 24.dp, vertical = 22.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            Column(Modifier.weight(1f).padding(end = 12.dp)) {
++                Text(tr("Плавающая клавиатура"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.inverseOnSurface)
++                Text(uiL("Drag it by the top bar", "Перетаскивайте за полоску сверху"), style = MaterialTheme.typography.bodyMedium, color = cs.inverseOnSurface)
++            }
++            Switch(checked = settings.floating, onCheckedChange = { on -> KeyboardPrefs.edit(context) { putBoolean("floating_keyboard", on) } })
++        }
++        FloatingPreview()
++        AnimatedVisibility(settings.floating) {
++            SizeCard {
++                DragBar(tr("Ширина плавающей клавиатуры"), settings.floatWidth, 0.5f..1f, ::pct) { context.putF("float_width", it) }
++                DragBar(tr("Высота клавиш плавающей клавиатуры"), settings.floatKeyHeightDp, 28f..68f, ::dpText) { context.putF("float_key_height_dp", it) }
++            }
++        }
++
++        SizeHeading(tr("Масштаб клавиатуры (DPI)"))
++        DpiCard(settings.customDpi.toString(), context.resources.displayMetrics.densityDpi) { v ->
++            KeyboardPrefs.edit(context) { putInt("custom_dpi", v.toIntOrNull() ?: 0) }
++        }
++        val system = tr("Как в системе")
++        SizeCard {
++            DragBar(
++                tr("Своё значение DPI"), if (settings.customDpi == 0) 160f else settings.customDpi.toFloat(), 160f..640f,
++                { if (it <= 165f) system else "${it.roundToInt()} dpi" }
++            ) { v -> KeyboardPrefs.edit(context) { putInt("custom_dpi", if (v <= 165f) 0 else (v / 10f).roundToInt() * 10) } }
++        }
++    }
++}
++
++// ------------------------------------------------------------------------------------------------ Profiles tab
++
++@Composable
++internal fun LayoutProfilesPage() {
++    val context = LocalContext.current
++    val cs = MaterialTheme.colorScheme
++    val tabs = LocalPageTabs.current
++    var tick by remember { mutableIntStateOf(0) }
++    val names = remember(tick) { LayoutProfiles.names(context) }
++    var naming by remember { mutableStateOf(false) }
++    var exporting by rememberSaveable { mutableStateOf<String?>(null) }
++    var confirmDelete by remember { mutableStateOf<String?>(null) }
++
++    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
++        val name = exporting
++        exporting = null
++        if (uri != null && name != null) {
++            val ok = runCatching {
++                val text = LayoutProfiles.export(context, name) ?: error("missing")
++                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("no stream")
++            }.isSuccess
++            Toast.makeText(context, if (ok) tr("Profile exported") else tr("Export failed"), Toast.LENGTH_SHORT).show()
++        }
++    }
++    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
++        if (uri != null) {
++            val result = runCatching {
++                val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it, 70_000) } ?: error("Could not open the file")
++                LayoutProfiles.import(context, String(bytes)).getOrThrow()
++            }
++            result.onSuccess { Toast.makeText(context, tr("Imported: {0}", it), Toast.LENGTH_SHORT).show() }
++                .onFailure { Toast.makeText(context, tr("Import failed: {0}", it.message ?: ""), Toast.LENGTH_LONG).show() }
++            tick++
++        }
++    }
++
++    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        if (tabs == null || tabs.shows("Your profiles")) {
++            Text(
++                tr("A profile saves your key size, gaps, margins, one-hand and floating setup, DPI and emoji key. Colours and themes are not part of it."),
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(cs.primaryContainer).padding(22.dp),
++                style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer
++            )
++            SizeHeading(tr("Your profiles"))
++            BoxWithConstraints(Modifier.fillMaxWidth()) {
++                val cell = (maxWidth - 10.dp) / 2
++                // saved profiles, then the dashed "save" slot (null)
++                val items: List<String?> = names.toList<String?>() + listOf<String?>(null)
++                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                    items.chunked(2).forEach { row ->
++                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                            row.forEach { n ->
++                                if (n == null) SaveSlot(cell) { naming = true }
++                                else ProfileCard(
++                                    n, cell,
++                                    onApply = {
++                                        val ok = LayoutProfiles.apply(context, n)
++                                        Toast.makeText(context, if (ok) tr("Applied: {0}", n) else tr("This profile is empty"), Toast.LENGTH_SHORT).show()
++                                    },
++                                    onExport = { exporting = n; exportLauncher.launch("layout-$n.json") },
++                                    onDelete = { confirmDelete = n }
++                                )
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        if (tabs == null || tabs.shows("Share a profile")) {
++            SizeButton(tr("Import a profile file"), cs.tertiaryContainer, cs.onTertiaryContainer) { importLauncher.launch(arrayOf("*/*")) }
++        }
++    }
++    if (naming) NameDialog("Name this profile", { naming = false }) { name ->
++        naming = false
++        if (LayoutProfiles.save(context, name)) tick++ else Toast.makeText(context, tr("Could not save: empty name or too many profiles"), Toast.LENGTH_LONG).show()
++    }
++    confirmDelete?.let { n ->
++        AlertDialog(
++            onDismissRequest = { confirmDelete = null },
++            title = { Text(tr("Удалить «{0}»?", n)) },
++            confirmButton = { Button(onClick = { LayoutProfiles.delete(context, n); confirmDelete = null; tick++ }) { Text(tr("Удалить")) } },
++            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Отмена")) } }
++        )
++    }
++}
++
++@Composable
++private fun ProfileCard(name: String, width: Dp, onApply: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
++    val cs = MaterialTheme.colorScheme
++    var menu by remember { mutableStateOf(false) }
++    Box(Modifier.size(width, 154.dp).clip(RoundedCornerShape(30.dp)).background(glassSurface(cs.surfaceBright)).clickable(onClick = onApply)) {
++        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
++            Box(Modifier.size(48.dp).clip(RoundedCornerShape(18.dp)).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
++                Icon(Icons.Rounded.Straighten, null, tint = cs.onPrimaryContainer)
++            }
++            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
++        }
++        Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
++            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, uiL("More", "Ещё")) }
++            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
++                DropdownMenuItem(text = { Text(tr("Export")) }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onExport() })
++                DropdownMenuItem(text = { Text(tr("Удалить")) }, leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) }, onClick = { menu = false; onDelete() })
++            }
++        }
++    }
++}
++
++@Composable
++private fun SaveSlot(width: Dp, onClick: () -> Unit) {
++    val cs = MaterialTheme.colorScheme
++    val line = cs.outline
++    Column(
++        Modifier.size(width, 154.dp).clip(RoundedCornerShape(30.dp))
++            .drawBehind {
++                drawRoundRect(line, cornerRadius = CornerRadius(30.dp.toPx()), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))))
++            }
++            .clickable(onClick = onClick),
++        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        Icon(Icons.Rounded.Add, null, Modifier.size(32.dp))
++        Text(uiL("Save current", "Сохранить текущий"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
++    }
++}
+diff --git a/app/src/main/java/com/expressive/keyboard/ThemesRedesign.kt b/app/src/main/java/com/expressive/keyboard/ThemesRedesign.kt
+index c749232..290db2b 100644
+--- a/app/src/main/java/com/expressive/keyboard/ThemesRedesign.kt
++++ b/app/src/main/java/com/expressive/keyboard/ThemesRedesign.kt
+@@ -248,6 +248,31 @@ internal fun LookThumb(name: String?, settings: KeyboardSettings, modifier: Modi
+     BakedSkinPreview(shown.skinPlugin, PluginRepository.skinPlugin(shown), shown, keyboardIsDark(shown), modifier)
+ }
+ 
++@Composable
++private fun TrHeading(text: String) {
++    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
++}
++
++/** Equal pills in one row; the chosen one is filled with the accent. */
++@Composable
++private fun TrPills(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
++    val cs = MaterialTheme.colorScheme
++    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++        options.forEach { (id, label) ->
++            val on = id == selected
++            val bg by animateColorAsState(if (on) cs.primary else glassSurface(cs.surfaceBright), label = "trPillBg")
++            val corner by animateDpAsState(if (on) 18.dp else 24.dp, label = "trPillCorner")
++            Box(
++                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(corner)).background(bg).clickable { onSelect(id) },
++                contentAlignment = Alignment.Center
++            ) {
++                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
++                    color = if (on) cs.onPrimary else cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
++            }
++        }
++    }
++}
++
+ // ------------------------------------------------------------------------------------------------ pinned strip
+ 
+ /** Pinned under the tabs of the Themes page: what the keyboard wears now. The round button opens a box to type in. */
+@@ -256,7 +281,6 @@ internal fun NowWearingStrip(settings: KeyboardSettings, modifier: Modifier = Mo
+     val cs = MaterialTheme.colorScheme
+     val dark = keyboardIsDark(settings)
+     val plugin = PluginRepository.skinPlugin(settings)
+-    val palette = rememberKeyPalette(settings)
+     var typing by rememberSaveable { mutableStateOf(false) }
+     val design = DesignStyle.entries.firstOrNull { it.skin == settings.skinPlugin }
+     val name = when {
+@@ -266,33 +290,15 @@ internal fun NowWearingStrip(settings: KeyboardSettings, modifier: Modifier = Mo
+     }
+     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+         Row(
+-            Modifier.fillMaxWidth().trCard(radius = 30.dp).padding(10.dp),
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.primary)
++                .clickable(onClickLabel = uiL("Try typing", "Печатать")) { typing = !typing }.padding(horizontal = 12.dp, vertical = 18.dp),
+             verticalAlignment = Alignment.CenterVertically,
+-            horizontalArrangement = Arrangement.spacedBy(12.dp)
++            horizontalArrangement = Arrangement.spacedBy(14.dp)
+         ) {
+-            BakedSkinPreview(settings.skinPlugin, plugin, settings, dark, Modifier.size(width = 92.dp, height = 58.dp))
+-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+-                Text(
+-                    uiL("NOW WEARING", "ВЫБРАНА СЕЙЧАС"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+-                    color = cs.onSurfaceVariant, letterSpacing = 1.sp, maxLines = 1
+-                )
+-                Text(
+-                    name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+-                )
+-                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+-                    TrDot(palette.accent)
+-                    TrDot(palette.func)
+-                    TrDot(palette.onLetter)
+-                    TrDot(palette.background, outline = true)
+-                }
+-            }
+-            Box(
+-                Modifier.size(52.dp).clip(CircleShape).background(if (typing) cs.primaryContainer else cs.primary)
+-                    .clickable { typing = !typing },
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Icon(Icons.Rounded.Keyboard, uiL("Try typing", "Печатать"), tint = if (typing) cs.onPrimaryContainer else cs.onPrimary)
++            BakedSkinPreview(settings.skinPlugin, plugin, settings, dark, Modifier.size(width = 128.dp, height = 58.dp))
++            Column(Modifier.weight(1f)) {
++                Text(uiL("Now wearing", "Выбрана сейчас"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.onPrimary)
++                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.onPrimary, maxLines = 2)
+             }
+         }
+         AnimatedVisibility(visible = typing) {
+@@ -318,31 +324,19 @@ private fun TrThemeCard(
+     t: TrTheme, selected: Boolean, plugin: KeyboardPlugin?, settings: KeyboardSettings, dark: Boolean, width: Dp, onClick: () -> Unit
+ ) {
+     val cs = MaterialTheme.colorScheme
+-    val corner by animateDpAsState(if (selected) 32.dp else 24.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "trCardCorner")
+-    val bg by animateColorAsState(if (selected) cs.primaryContainer else glassSurface(cs.surfaceBright), label = "trCardBg")
+-    val outline = cs.primary
+-    // the corner and the colour are read while drawing, so the card with its keyboard picture is not rebuilt on every frame
++    val corner by animateDpAsState(if (selected) 32.dp else 28.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "trCardCorner")
++    val shape = RoundedCornerShape(corner)
+     Column(
+-        Modifier.width(width).roundedLayer { corner }
+-            .drawBehind {
+-                drawRect(bg)
+-                if (selected) {
+-                    val w = 3.dp.toPx()
+-                    drawRoundRect(outline, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner.toPx() - w / 2), style = Stroke(w))
+-                }
+-            }
+-            .clickable(onClick = onClick).padding(14.dp),
+-        verticalArrangement = Arrangement.spacedBy(8.dp)
++        Modifier.width(width).clip(shape).background(if (selected) cs.primaryContainer else glassSurface(cs.surfaceBright))
++            .then(if (selected) Modifier.border(3.dp, cs.primary, shape) else Modifier)
++            .clickable(onClick = onClick).padding(11.dp),
++        verticalArrangement = Arrangement.spacedBy(18.dp)
+     ) {
+-        BakedSkinPreview(t.skinId, plugin, settings, dark, Modifier.fillMaxWidth().height(112.dp))
++        BakedSkinPreview(t.skinId, plugin, settings, dark, Modifier.fillMaxWidth().height(84.dp))
+         Text(
+-            t.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+-            color = if (selected) cs.onPrimaryContainer else cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis
+-        )
+-        Text(
+-            t.subtitle, style = MaterialTheme.typography.bodyMedium,
+-            color = if (selected) cs.onPrimaryContainer.copy(alpha = 0.8f) else cs.onSurfaceVariant,
+-            maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis
++            t.title, Modifier.padding(start = 4.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall,
++            fontWeight = FontWeight.ExtraBold, color = if (selected) cs.onPrimaryContainer else cs.onSurface,
++            maxLines = 1, overflow = TextOverflow.Ellipsis
+         )
+     }
+ }
+@@ -360,79 +354,50 @@ internal fun ThemesGalleryTab(settings: KeyboardSettings, onNavigate: (SettingsP
+     val all = DesignStyle.entries.map { TrTheme(tr(it.title), tr(it.subtitle), it.skin, trGroup(it)) } +
+         extra.map { TrTheme(tr(it.name), if (it.builtIn) "" else uiL("Your theme", "Своя тема"), it.id, 4) }
+     val shown = if (filter == 0) all else all.filter { it.group == filter }
+-    val listState = rememberLazyListState()
+-    val cardWidth = (LocalConfiguration.current.screenWidthDp * 0.74f).coerceIn(230f, 320f).dp
+-    // the carousel opens on the theme you wear now
+-    LaunchedEffect(filter) {
+-        val i = shown.indexOfFirst { it.skinId == settings.skinPlugin }
+-        listState.scrollToItem(if (i >= 0) i else 0)
+-    }
+     val current = PluginRepository.skinPlugin(settings)
+ 
+     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-            TrChip(uiL("All", "Все"), filter == 0) { filter = 0 }
+-            TrChip(uiL("Material", "Material"), filter == 1) { filter = 1 }
+-            TrChip(uiL("Brands", "Бренды"), filter == 2) { filter = 2 }
+-            TrChip(uiL("Glass", "Стекло"), filter == 3) { filter = 3 }
+-            if (extra.isNotEmpty()) TrChip(uiL("More", "Ещё"), filter == 4) { filter = 4 }
+-        }
+-
+-        LazyRow(
+-            Modifier.fillMaxWidth().trBleed(),
+-            state = listState,
+-            flingBehavior = rememberSnapFlingBehavior(listState),
+-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+-            contentPadding = PaddingValues(horizontal = 16.dp)
+-        ) {
+-            items(shown, key = { it.skinId }) { t ->
+-                val plugin = plugins.firstOrNull { it.id == t.skinId }
+-                TrThemeCard(t, settings.skinPlugin == t.skinId, plugin, settings, dark, cardWidth) {
+-                    val d = DesignStyle.entries.firstOrNull { it.skin == t.skinId }
+-                    if (d != null) d.apply(context) else ThemeEditor.apply(context, t.skinId)
+-                }
+-            }
+-        }
+-
+-        val dots = shown.size.coerceAtMost(10)
+-        if (dots > 1) {
+-            val cur by remember(dots, listState) {
+-                derivedStateOf { if (listState.canScrollForward) listState.firstVisibleItemIndex else dots - 1 }
+-            }
+-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+-                repeat(dots) { i ->
+-                    val on = i == cur.coerceIn(0, dots - 1)
+-                    val w by animateDpAsState(if (on) 22.dp else 8.dp, label = "trDotW")
+-                    Box(
+-                        Modifier.padding(horizontal = 3.dp).size(width = w, height = 8.dp).clip(CircleShape)
+-                            .background(if (on) cs.primary else cs.outlineVariant)
+-                    )
++        TrPills(
++            listOf("0" to uiL("All", "Все"), "1" to "Material", "2" to uiL("Brands", "Бренды"), "3" to uiL("Glass", "Стекло")) +
++                if (extra.isNotEmpty()) listOf("4" to uiL("More", "Ещё")) else emptyList(),
++            filter.toString()
++        ) { filter = it.toInt() }
++
++        BoxWithConstraints(Modifier.fillMaxWidth()) {
++            val cell = (maxWidth - 10.dp) / 2
++            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                shown.chunked(2).forEach { row ->
++                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                        row.forEach { t ->
++                            val plugin = plugins.firstOrNull { it.id == t.skinId }
++                            TrThemeCard(t, settings.skinPlugin == t.skinId, plugin, settings, dark, cell) {
++                                val d = DesignStyle.entries.firstOrNull { it.skin == t.skinId }
++                                if (d != null) d.apply(context) else ThemeEditor.apply(context, t.skinId)
++                            }
++                        }
++                    }
+                 }
+             }
+         }
+ 
+-        TrLabel(uiL("Brightness", "Яркость"))
+-        TrSegments(
+-            listOf(
+-                "SYSTEM" to uiL("Auto", "Авто"), "LIGHT" to uiL("Light", "Светлая"),
+-                "DARK" to uiL("Dark", "Тёмная"), "AMOLED" to "AMOLED"
+-            ),
++        TrHeading(uiL("Brightness", "Яркость"))
++        TrPills(
++            listOf("SYSTEM" to uiL("Auto", "Авто"), "LIGHT" to uiL("Light", "Светлая"), "DARK" to uiL("Dark", "Тёмная"), "AMOLED" to "AMOLED"),
+             settings.themeMode
+         ) { m -> KeyboardPrefs.edit(context) { putString("theme_mode", m) } }
+ 
+-        Column(Modifier.fillMaxWidth().trCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+-            TrLabel(uiL("Accent & key colors", "Акцент и цвета клавиш"), Modifier.padding(start = 0.dp))
+-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+-                TrAccentChoices.forEach { c ->
+-                    ColorDot(Color(c), settings.colorAccent == c, 40.dp) { KeyboardPrefs.edit(context) { putInt("color_accent", c) } }
+-                }
++        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
++            TrAccentChoices.forEach { c ->
+                 Box(
+-                    Modifier.size(40.dp).clip(CircleShape).border(2.dp, cs.outline, CircleShape).clickable { onNavigate(SettingsPage.COLORS) },
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    Icon(Icons.Rounded.ColorLens, uiL("More colors", "Другие цвета"), Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+-                }
++                    Modifier.size(40.dp).clip(CircleShape).background(Color(c))
++                        .then(if (settings.colorAccent == c) Modifier.border(3.dp, cs.onSurface, CircleShape) else Modifier)
++                        .clickable { KeyboardPrefs.edit(context) { putInt("color_accent", c) } }
++                )
+             }
++            Box(
++                Modifier.size(40.dp).clip(RoundedCornerShape(15.dp)).background(cs.primary).clickable { onNavigate(SettingsPage.COLORS) },
++                contentAlignment = Alignment.Center
++            ) { Icon(Icons.Rounded.Add, uiL("More colors", "Другие цвета"), tint = cs.onPrimary) }
+         }
+ 
+         Column(Modifier.fillMaxWidth().trCard().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+@@ -489,13 +454,13 @@ private fun TrTile(icon: ImageVector, label: String, blob: Color, onBlob: Color,
+ /** A card on a shelf: a picture, a name, one line under it and a small menu in the corner. */
+ @Composable
+ private fun TrShelfCard(
+-    selected: Boolean, title: String, subtitle: String, menu: List<TrMenuItem>, onClick: () -> Unit, thumb: @Composable () -> Unit
++    selected: Boolean, title: String, subtitle: String, width: Dp, menu: List<TrMenuItem>, onClick: () -> Unit, thumb: @Composable () -> Unit
+ ) {
+     val cs = MaterialTheme.colorScheme
+     var open by remember { mutableStateOf(false) }
+     val shape = RoundedCornerShape(26.dp)
+     Box(
+-        Modifier.width(158.dp).clip(shape)
++        Modifier.width(width).clip(shape)
+             .background(if (selected) cs.primaryContainer else glassSurface(cs.surfaceBright))
+             .then(if (selected) Modifier.border(3.dp, cs.primary, shape) else Modifier)
+             .clickable(onClick = onClick)
+@@ -539,11 +504,18 @@ private fun TrShelfCard(
+ 
+ /** The last slot on the shelf, with a dashed outline. */
+ @Composable
+-private fun TrNewSlot(label: String, onClick: () -> Unit) {
++private fun TrBigPill(label: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
++    Box(modifier.height(56.dp).clip(CircleShape).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
++        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1)
++    }
++}
++
++@Composable
++private fun TrNewSlot(label: String, width: Dp, onClick: () -> Unit) {
+     val cs = MaterialTheme.colorScheme
+     val line = cs.outline
+     Column(
+-        Modifier.width(118.dp).height(142.dp).clip(RoundedCornerShape(26.dp))
++        Modifier.width(width).height(154.dp).clip(RoundedCornerShape(26.dp))
+             .drawBehind {
+                 drawRoundRect(
+                     color = line,
+@@ -592,124 +564,75 @@ internal fun ThemesCustomTab(
+     val userSkins = plugins.filter { it.skin != null && !it.builtIn }
+ 
+     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+-        TrLabel(uiL("Start a theme", "Создать тему"))
+-        Row(
+-            Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(cs.primary)
++        Column(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.inverseSurface)
+                 .clickable {
+                     ThemeEditor.start(ThemeEditor.draftFrom(current, settings, palette, dark), ThemeEditor.copyOptions(current, settings))
+                     onNavigate(SettingsPage.THEME_EDITOR)
+                 }
+-                .padding(horizontal = 18.dp, vertical = 20.dp),
+-            verticalAlignment = Alignment.CenterVertically,
+-            horizontalArrangement = Arrangement.spacedBy(16.dp)
++                .padding(horizontal = 24.dp, vertical = 30.dp)
+         ) {
+-            Box(Modifier.size(58.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+-                Icon(Icons.Rounded.Edit, null, tint = cs.onPrimaryContainer)
+-            }
+-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+-                Text(
+-                    uiL("Edit your current theme", "Изменить текущую тему"), style = MaterialTheme.typography.titleLarge,
+-                    fontWeight = FontWeight.ExtraBold, color = cs.onPrimary
+-                )
+-                Text(
+-                    uiL("Background, key groups, shape, shadows, font", "Фон, группы клавиш, форма, тени, шрифт"),
+-                    style = MaterialTheme.typography.bodyMedium, color = cs.onPrimary.copy(alpha = 0.9f)
+-                )
+-            }
++            Text(uiL("Edit current theme", "Изменить текущую тему"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = cs.inverseOnSurface)
++            Text(uiL("Background, keys, shape, shadows, font", "Фон, клавиши, форма, тени, шрифт"), style = MaterialTheme.typography.bodyMedium, color = cs.inverseOnSurface)
+         }
+-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-            TrTile(Icons.Rounded.Add, uiL("From scratch", "С нуля"), cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f)) {
++        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++            TrBigPill(uiL("New theme", "Новая тема"), cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f)) {
+                 ThemeEditor.start(ThemeEditor.blank())
+                 onNavigate(SettingsPage.THEME_EDITOR)
+             }
+-            TrTile(Icons.Rounded.FileDownload, uiL("Import .json", "Импорт .json"), cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f)) {
+-                onImport()
+-            }
++            TrBigPill(uiL("Import file", "Импорт файла"), cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f)) { onImport() }
+         }
+ 
+-        TrLabel(uiL("Your themes", "Ваши темы"))
+-        LazyRow(
+-            Modifier.fillMaxWidth().trBleed(),
+-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+-            contentPadding = PaddingValues(horizontal = 16.dp)
+-        ) {
+-            items(looks, key = { it }) { name ->
+-                val selected = remember(name, settings) {
+-                    val v = LookStore.values(context, name)
+-                    v != null && runCatching { KeyboardPrefs.settingsWith(context, v) == settings }.getOrDefault(false)
+-                }
+-                val usage = remember(name, rules, settings.dayLook, settings.nightLook) {
+-                    val parts = ArrayList<String>()
+-                    for ((pkg, look) in rules) if (look == name) parts.add(appLabel(context, pkg))
+-                    if (settings.dayLook == name) parts.add(uiL("Day", "День"))
+-                    if (settings.nightLook == name) parts.add(uiL("Night", "Ночь"))
+-                    if (parts.isEmpty()) uiL("Tap to wear", "Нажмите, чтобы надеть") else parts.take(2).joinToString(", ")
+-                }
+-                TrShelfCard(
+-                    selected = selected, title = name, subtitle = usage,
+-                    menu = listOf(TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { confirmDelete = name }),
+-                    onClick = {
+-                        LookStore.applyNow(context, name)
+-                        Toast.makeText(context, tr("Applied: {0}", name), Toast.LENGTH_SHORT).show()
+-                    }
+-                ) { LookThumb(name, settings, Modifier.fillMaxWidth().height(72.dp)) }
+-            }
+-            item { TrNewSlot(uiL("Save current", "Сохранить текущую")) { naming = true } }
+-        }
+-
+-        Row(
+-            Modifier.fillMaxWidth().trCard().padding(horizontal = 16.dp, vertical = 14.dp),
+-            verticalAlignment = Alignment.CenterVertically,
+-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+-        ) {
+-            Box(Modifier.size(52.dp).clip(CircleShape).background(cs.tertiaryContainer), contentAlignment = Alignment.Center) {
+-                Icon(Icons.Rounded.Save, null, tint = cs.onTertiaryContainer)
+-            }
+-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+-                Text(uiL("Save what you wear now", "Сохранить текущую тему"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+-                Text(
+-                    uiL("Set it up in Themes and Colors first", "Сначала настройте её в «Темах» и «Цветах»"),
+-                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+-                )
+-            }
+-            FilledTonalButton(onClick = { naming = true }) { Text(uiL("Save", "Сохранить"), maxLines = 1) }
+-        }
+-
+-        if (userSkins.isNotEmpty()) {
+-            TrLabel(uiL("Your skins", "Ваши оформления"))
+-            LazyRow(
+-                Modifier.fillMaxWidth().trBleed(),
+-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+-                contentPadding = PaddingValues(horizontal = 16.dp)
+-            ) {
+-                items(userSkins, key = { it.id }) { p ->
+-                    val worn = settings.skinPlugin == p.id
+-                    TrShelfCard(
+-                        selected = worn, title = tr(p.name),
+-                        subtitle = if (worn) tr("Применена") else tr("Нажмите, чтобы применить"),
+-                        menu = listOf(
+-                            TrMenuItem(uiL("Edit", "Изменить"), Icons.Rounded.Edit) {
+-                                val json = ThemeEditor.load(context, p)
+-                                if (json != null) {
+-                                    ThemeEditor.start(json)
+-                                    onNavigate(SettingsPage.THEME_EDITOR)
++        TrHeading(uiL("Your themes", "Ваши темы"))
++        BoxWithConstraints(Modifier.fillMaxWidth()) {
++            val cell = (maxWidth - 10.dp) / 2
++            // saved looks, then theme files, then the dashed "Save current" slot (null)
++            val items: List<Any?> = looks + userSkins + listOf<Any?>(null)
++            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                items.chunked(2).forEach { row ->
++                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                        row.forEach { item ->
++                            when (item) {
++                                is String -> {
++                                    val selected = remember(item, settings) {
++                                        val v = LookStore.values(context, item)
++                                        v != null && runCatching { KeyboardPrefs.settingsWith(context, v) == settings }.getOrDefault(false)
++                                    }
++                                    val used = ArrayList<String>()
++                                    for ((pkg, look) in rules) if (look == item) used.add(appLabel(context, pkg))
++                                    if (settings.dayLook == item) used.add(uiL("Day", "День"))
++                                    if (settings.nightLook == item) used.add(uiL("Night", "Ночь"))
++                                    TrShelfCard(
++                                        selected, item, used.take(2).joinToString(", "), cell,
++                                        listOf(TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { confirmDelete = item }),
++                                        {
++                                            LookStore.applyNow(context, item)
++                                            Toast.makeText(context, tr("Applied: {0}", item), Toast.LENGTH_SHORT).show()
++                                        }
++                                    ) { LookThumb(item, settings, Modifier.fillMaxWidth().height(84.dp)) }
+                                 }
+-                            },
+-                            TrMenuItem(uiL("Share", "Поделиться"), Icons.Rounded.Share) { ThemeEditor.share(context, p) },
+-                            TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { onDeleteSkin(p) }
+-                        ),
+-                        onClick = { ThemeEditor.apply(context, p.id) }
+-                    ) { BakedSkinPreview(p.id, p, settings, dark, Modifier.fillMaxWidth().height(72.dp)) }
++                                is KeyboardPlugin -> TrShelfCard(
++                                    settings.skinPlugin == item.id, tr(item.name), "", cell,
++                                    listOf(
++                                        TrMenuItem(uiL("Edit", "Изменить"), Icons.Rounded.Edit) {
++                                            val json = ThemeEditor.load(context, item)
++                                            if (json != null) {
++                                                ThemeEditor.start(json)
++                                                onNavigate(SettingsPage.THEME_EDITOR)
++                                            }
++                                        },
++                                        TrMenuItem(uiL("Share", "Поделиться"), Icons.Rounded.Share) { ThemeEditor.share(context, item) },
++                                        TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { onDeleteSkin(item) }
++                                    ),
++                                    { ThemeEditor.apply(context, item.id) }
++                                ) { BakedSkinPreview(item.id, item, settings, dark, Modifier.fillMaxWidth().height(84.dp)) }
++                                else -> TrNewSlot(uiL("Save current", "Сохранить текущую"), cell) { naming = true }
++                            }
++                        }
++                    }
+                 }
+             }
+         }
+-
+-        TrLabel(uiL("How it works", "Как это работает"))
+-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+-            TrStep(1, uiL("Make", "Создать"), uiL("Build a theme", "Соберите тему"), cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f))
+-            TrStep(2, uiL("Save", "Сохранить"), uiL("Give it a name", "Дайте имя"), cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f))
+-            TrStep(3, uiL("Assign", "Назначить"), uiL("Per app, day or night", "Для приложения, дня или ночи"), cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f))
+-        }
+     }
+ 
+     if (naming) NameDialog("Name this theme", { naming = false }) { name ->
+@@ -738,60 +661,37 @@ internal fun ThemesCustomTab(
+ 
+ @Composable
+ private fun TrDayNightTile(night: Boolean, look: String, settings: KeyboardSettings, modifier: Modifier, onClick: () -> Unit) {
+-    val bg = if (night) Color(0xFF2A1D14) else Color(0xFFFFF0D6)
+-    val fg = if (night) Color(0xFFF6EDE6) else Color(0xFF2A1D14)
++    val cs = MaterialTheme.colorScheme
+     Column(
+-        modifier.clip(RoundedCornerShape(26.dp)).background(bg).clickable(onClick = onClick).padding(14.dp),
+-        verticalArrangement = Arrangement.spacedBy(8.dp)
++        modifier.clip(RoundedCornerShape(26.dp)).background(cs.surfaceContainer).clickable(onClick = onClick).padding(8.dp),
++        verticalArrangement = Arrangement.spacedBy(2.dp)
+     ) {
+-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-            Box(
+-                Modifier.size(30.dp).clip(CircleShape).background(if (night) Color(0xFFE8D2CA) else Color(0xFFF3A93C)),
+-                contentAlignment = Alignment.Center
+-            ) {
+-                Icon(if (night) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, null, Modifier.size(18.dp), tint = Color(0xFF2A1D14))
+-            }
+-            Text(
+-                if (night) uiL("NIGHT", "НОЧЬ") else uiL("DAY", "ДЕНЬ"), style = MaterialTheme.typography.labelLarge,
+-                fontWeight = FontWeight.ExtraBold, color = fg, letterSpacing = 1.sp
+-            )
+-        }
+-        LookThumb(look, settings, Modifier.fillMaxWidth().height(58.dp))
+-        Text(
+-            lookName(look), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg,
+-            maxLines = 2, overflow = TextOverflow.Ellipsis
+-        )
++        LookThumb(look, settings, Modifier.fillMaxWidth().height(60.dp))
++        Text(if (night) uiL("Night", "Ночь") else uiL("Day", "День"), Modifier.padding(start = 6.dp, top = 4.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
++        Text(lookName(look), Modifier.padding(start = 6.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+     }
+ }
+ 
+ @Composable
+ private fun TrAppRow(label: String, look: String, onClick: () -> Unit) {
+     val cs = MaterialTheme.colorScheme
+-    val blob = TrBlobColors[(label.hashCode() and 0x7fffffff) % TrBlobColors.size]
+     Row(
+-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+-        verticalAlignment = Alignment.CenterVertically,
+-        horizontalArrangement = Arrangement.spacedBy(14.dp)
++        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainer).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
++        verticalAlignment = Alignment.CenterVertically
+     ) {
+-        Box(Modifier.size(52.dp).clip(CircleShape).background(blob), contentAlignment = Alignment.Center) {
+-            Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2A1D14))
+-        }
+-        Text(
+-            label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+-            maxLines = 1, overflow = TextOverflow.Ellipsis
+-        )
+-        Row(
+-            Modifier.clip(CircleShape).background(cs.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 9.dp),
+-            verticalAlignment = Alignment.CenterVertically,
+-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+-        ) {
+-            Box(Modifier.size(10.dp).clip(CircleShape).background(cs.primary))
+-            Text(
+-                look, Modifier.widthIn(max = 110.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+-                maxLines = 1, overflow = TextOverflow.Ellipsis
+-            )
++        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
++        Text("$look \u203A", Modifier.widthIn(max = 150.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
++    }
++}
++
++@Composable
++private fun TrSwitchHead(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
++    Row(verticalAlignment = Alignment.CenterVertically) {
++        Column(Modifier.weight(1f)) {
++            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
++            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+         }
+-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
++        Switch(checked = checked, onCheckedChange = onChange)
+     }
+ }
+ 
+@@ -812,34 +712,28 @@ internal fun AutoThemesPage(settings: KeyboardSettings) {
+ 
+     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+         Column(Modifier.fillMaxWidth().trCard(radius = 32.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+-            Row(verticalAlignment = Alignment.CenterVertically) {
+-                Text(
+-                    uiL("Day and night", "День и ночь"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+-                    fontWeight = FontWeight.ExtraBold
+-                )
+-                Switch(checked = settings.dayNight, onCheckedChange = { putB("day_night", it) })
+-            }
++            TrSwitchHead(
++                uiL("Day and night", "День и ночь"),
++                when (settings.dayNightMode) {
++                    "SYSTEM" -> uiL("Follows your phone\u2019s dark mode", "Как тёмный режим телефона")
++                    "SUNSET" -> uiL("Changes at sunset", "Меняется на закате")
++                    else -> uiL("Changes at set times", "Меняется по времени")
++                },
++                settings.dayNight
++            ) { putB("day_night", it) }
+             if (settings.dayNight) {
+-                TrSegments(
+-                    listOf(
+-                        "TIMES" to uiL("By time", "По времени"), "SUNSET" to uiL("By sunset", "По закату"),
+-                        "SYSTEM" to uiL("System", "Система")
+-                    ),
+-                    settings.dayNightMode, track = cs.surfaceContainerHigh
+-                ) { m -> KeyboardPrefs.edit(context) { putString("day_night_mode", m) } }
+-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                     TrDayNightTile(false, settings.dayLook, settings, Modifier.weight(1f)) { pickDay = true }
+                     TrDayNightTile(true, settings.nightLook, settings, Modifier.weight(1f)) { pickNight = true }
+                 }
+-                if (looks.isEmpty()) {
+-                    Text(
+-                        uiL(
+-                            "No saved themes yet. Open the Custom tab and press Save first.",
+-                            "Сохранённых тем пока нет. Откройте вкладку «Свои» и нажмите «Сохранить»."
+-                        ),
+-                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+-                    )
+-                }
++                TrSegments(
++                    listOf("TIMES" to uiL("By time", "По времени"), "SUNSET" to uiL("By sunset", "По закату"), "SYSTEM" to uiL("System", "Система")),
++                    settings.dayNightMode, track = cs.surfaceContainer
++                ) { m -> KeyboardPrefs.edit(context) { putString("day_night_mode", m) } }
++                if (looks.isEmpty()) Text(
++                    uiL("No saved themes yet. Open Custom and tap Save current.", "Сохранённых тем пока нет. Откройте «Свои» и сохраните тему."),
++                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
++                )
+             }
+         }
+ 
+@@ -883,38 +777,13 @@ internal fun AutoThemesPage(settings: KeyboardSettings) {
+         }
+ 
+         Column(Modifier.fillMaxWidth().trCard(radius = 32.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+-            Row(verticalAlignment = Alignment.CenterVertically) {
+-                Text(
+-                    uiL("Theme for each app", "Тема для каждого приложения"), Modifier.weight(1f),
+-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold
+-                )
+-                Switch(checked = settings.perAppThemes, onCheckedChange = { putB("per_app_themes", it) })
+-            }
++            TrSwitchHead(uiL("Theme for each app", "Тема для каждого приложения"), uiL("Wins over day and night", "Важнее дня и ночи"), settings.perAppThemes) { putB("per_app_themes", it) }
+             if (settings.perAppThemes) {
+                 for ((pkg, look) in rules) {
+                     TrAppRow(labels[pkg] ?: pkg, lookName(look)) { ruleApp = pkg }
+                 }
+-                Box(
+-                    Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).border(2.dp, cs.outlineVariant, CircleShape)
+-                        .clickable { addingApp = true },
+-                    contentAlignment = Alignment.Center
+-                ) {
+-                    Text(
+-                        "+ " + uiL("Add an app", "Добавить приложение"), style = MaterialTheme.typography.titleMedium,
+-                        fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant
+-                    )
+-                }
+-            }
+-        }
+-
+-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+-            Box(Modifier.size(36.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+-                Icon(Icons.Rounded.Info, null, Modifier.size(18.dp), tint = cs.onPrimaryContainer)
++                TrBigPill("+ " + uiL("Add app", "Добавить приложение"), cs.primaryContainer, cs.onPrimaryContainer, Modifier.fillMaxWidth()) { addingApp = true }
+             }
+-            Text(
+-                uiL("A theme you set for an app wins over day and night.", "Тема, выбранная для приложения, важнее дня и ночи."),
+-                style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant
+-            )
+         }
+     }
+ 
+diff --git a/app/src/main/res/drawable/ic_icon_flower_fg.xml b/app/src/main/res/drawable/ic_icon_flower_fg.xml
+index f081888..e69bc83 100644
+--- a/app/src/main/res/drawable/ic_icon_flower_fg.xml
++++ b/app/src/main/res/drawable/ic_icon_flower_fg.xml
+@@ -1,8 +1,22 @@
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
+     android:width="108dp" android:height="108dp"
+     android:viewportWidth="108" android:viewportHeight="108">
+-    <path android:fillColor="#FFC9AE" android:pathData="M69.91,52.35 L69.45,52.13 L68.97,51.96 L68.47,51.84 L67.97,51.76 L67.46,51.74 L66.95,51.76 L66.45,51.84 L65.96,51.96 L65.48,52.13 L65.02,52.35 L64.58,52.61 L64.17,52.91 L63.80,53.25 L63.46,53.63 L63.15,54.04 L62.89,54.48 L62.67,54.94 L62.50,55.41 L62.38,55.91 L62.30,56.41 L62.28,56.88 L61.81,56.90 L61.31,56.98 L60.81,57.10 L60.34,57.27 L59.88,57.49 L59.44,57.75 L59.03,58.06 L58.65,58.40 L58.31,58.77 L58.01,59.18 L57.75,59.62 L57.53,60.08 L57.36,60.56 L57.24,61.05 L57.16,61.55 L57.14,62.06 L57.16,62.57 L57.24,63.07 L57.36,63.57 L57.53,64.05 L57.75,64.51 L58.01,64.94 L58.31,65.35 L58.63,65.70 L58.31,66.05 L58.01,66.46 L57.75,66.89 L57.53,67.35 L57.36,67.83 L57.24,68.33 L57.16,68.83 L57.14,69.34 L57.16,69.85 L57.24,70.35 L57.36,70.84 L57.53,71.32 L57.75,71.78 L58.01,72.22 L58.31,72.63 L58.65,73.00 L59.03,73.34 L59.44,73.65 L59.88,73.91 L60.34,74.13 L60.81,74.30 L61.31,74.42 L61.81,74.50 L62.28,74.52 L62.30,74.99 L62.38,75.49 L62.50,75.99 L62.67,76.46 L62.89,76.92 L63.15,77.36 L63.46,77.77 L63.80,78.15 L64.17,78.49 L64.58,78.79 L65.02,79.05 L65.48,79.27 L65.96,79.44 L66.45,79.56 L66.95,79.64 L67.46,79.66 L67.97,79.64 L68.47,79.56 L68.97,79.44 L69.45,79.27 L69.91,79.05 L70.34,78.79 L70.75,78.49 L71.10,78.17 L71.45,78.49 L71.86,78.79 L72.29,79.05 L72.75,79.27 L73.23,79.44 L73.73,79.56 L74.23,79.64 L74.74,79.66 L75.25,79.64 L75.75,79.56 L76.24,79.44 L76.72,79.27 L77.18,79.05 L77.62,78.79 L78.03,78.49 L78.40,78.15 L78.74,77.77 L79.05,77.36 L79.31,76.92 L79.53,76.46 L79.70,75.99 L79.82,75.49 L79.90,74.99 L79.92,74.52 L80.39,74.50 L80.89,74.42 L81.39,74.30 L81.86,74.13 L82.32,73.91 L82.76,73.65 L83.17,73.34 L83.55,73.00 L83.89,72.63 L84.19,72.22 L84.45,71.78 L84.67,71.32 L84.84,70.84 L84.96,70.35 L85.04,69.85 L85.06,69.34 L85.04,68.83 L84.96,68.33 L84.84,67.83 L84.67,67.35 L84.45,66.89 L84.19,66.46 L83.89,66.05 L83.57,65.70 L83.89,65.35 L84.19,64.94 L84.45,64.51 L84.67,64.05 L84.84,63.57 L84.96,63.07 L85.04,62.57 L85.06,62.06 L85.04,61.55 L84.96,61.05 L84.84,60.56 L84.67,60.08 L84.45,59.62 L84.19,59.18 L83.89,58.77 L83.55,58.40 L83.17,58.06 L82.76,57.75 L82.32,57.49 L81.86,57.27 L81.39,57.10 L80.89,56.98 L80.39,56.90 L79.92,56.88 L79.90,56.41 L79.82,55.91 L79.70,55.41 L79.53,54.94 L79.31,54.48 L79.05,54.04 L78.74,53.63 L78.40,53.25 L78.03,52.91 L77.62,52.61 L77.18,52.35 L76.72,52.13 L76.24,51.96 L75.75,51.84 L75.25,51.76 L74.74,51.74 L74.23,51.76 L73.73,51.84 L73.23,51.96 L72.75,52.13 L72.29,52.35 L71.86,52.61 L71.45,52.91 L71.10,53.23 L70.75,52.91 L70.34,52.61 Z" />
+-    <path android:fillColor="#D9501F" android:pathData="M75.26,57.08 L75.33,56.80 L75.31,56.52 L75.23,56.25 L75.08,56.01 L74.87,55.81 L74.62,55.68 L74.34,55.62 L74.05,55.64 L73.78,55.73 L73.55,55.88 L73.36,56.09 L65.71,67.34 L65.58,67.60 L65.52,67.89 L65.55,68.18 L65.65,68.46 L65.82,68.69 L66.04,68.88 L66.31,68.99 L66.60,69.03 L69.94,69.03 L67.40,75.19 L67.33,75.47 L67.33,75.75 L67.41,76.03 L67.56,76.27 L67.76,76.47 L68.01,76.61 L68.29,76.67 L68.58,76.66 L68.85,76.58 L69.10,76.43 L69.29,76.21 L77.39,64.51 L77.52,64.25 L77.58,63.97 L77.56,63.67 L77.46,63.40 L77.29,63.16 L77.06,62.98 L76.79,62.86 L76.50,62.82 L73.11,62.82 Z" />
+-    <path android:fillColor="#D9501F" android:pathData="M60.41,33.94 L60.12,33.14 L59.75,32.36 L59.31,31.62 L58.80,30.93 L58.22,30.30 L57.59,29.72 L56.90,29.21 L56.16,28.77 L55.39,28.40 L54.58,28.11 L53.74,27.90 L52.89,27.78 L52.04,27.73 L51.18,27.78 L50.33,27.90 L49.50,28.11 L48.69,28.40 L47.91,28.77 L47.18,29.21 L46.49,29.72 L45.90,30.25 L45.31,29.72 L44.62,29.21 L43.89,28.77 L43.11,28.40 L42.30,28.11 L41.47,27.90 L40.62,27.78 L39.76,27.73 L38.91,27.78 L38.06,27.90 L37.22,28.11 L36.41,28.40 L35.64,28.77 L34.90,29.21 L34.21,29.72 L33.58,30.30 L33.00,30.93 L32.49,31.62 L32.05,32.36 L31.68,33.14 L31.39,33.94 L31.18,34.78 L31.06,35.63 L31.02,36.42 L30.23,36.46 L29.38,36.58 L28.54,36.79 L27.74,37.08 L26.96,37.45 L26.22,37.89 L25.53,38.40 L24.90,38.98 L24.32,39.61 L23.81,40.30 L23.37,41.04 L23.00,41.81 L22.71,42.62 L22.50,43.46 L22.38,44.31 L22.33,45.16 L22.38,46.02 L22.50,46.87 L22.71,47.70 L23.00,48.51 L23.37,49.29 L23.81,50.02 L24.32,50.71 L24.85,51.30 L24.32,51.89 L23.81,52.58 L23.37,53.31 L23.00,54.09 L22.71,54.90 L22.50,55.73 L22.38,56.58 L22.33,57.44 L22.38,58.29 L22.50,59.14 L22.71,59.98 L23.00,60.79 L23.37,61.56 L23.81,62.30 L24.32,62.99 L24.90,63.62 L25.53,64.20 L26.22,64.71 L26.96,65.15 L27.74,65.52 L28.54,65.81 L29.38,66.02 L30.23,66.14 L31.02,66.18 L31.06,66.97 L31.18,67.82 L31.39,68.66 L31.68,69.46 L32.05,70.24 L32.49,70.98 L33.00,71.67 L33.58,72.30 L34.21,72.88 L34.90,73.39 L35.64,73.83 L36.41,74.20 L37.22,74.49 L38.06,74.70 L38.91,74.82 L39.76,74.87 L40.62,74.82 L41.47,74.70 L42.30,74.49 L43.11,74.20 L43.89,73.83 L44.62,73.39 L45.31,72.88 L45.90,72.35 L46.49,72.88 L47.18,73.39 L47.91,73.83 L48.69,74.20 L49.50,74.49 L50.33,74.70 L51.18,74.82 L52.04,74.87 L52.89,74.82 L53.74,74.70 L54.58,74.49 L55.39,74.20 L56.16,73.83 L56.90,73.39 L57.59,72.88 L58.22,72.30 L58.80,71.67 L59.31,70.98 L59.75,70.24 L60.12,69.46 L60.41,68.66 L60.62,67.82 L60.74,66.97 L60.78,66.18 L61.57,66.14 L62.42,66.02 L63.26,65.81 L64.06,65.52 L64.84,65.15 L65.58,64.71 L66.27,64.20 L66.90,63.62 L67.48,62.99 L67.99,62.30 L68.43,61.56 L68.80,60.79 L69.09,59.98 L69.30,59.14 L69.42,58.29 L69.47,57.44 L69.42,56.58 L69.30,55.73 L69.09,54.90 L68.80,54.09 L68.43,53.31 L67.99,52.58 L67.48,51.89 L66.95,51.30 L67.48,50.71 L67.99,50.02 L68.43,49.29 L68.80,48.51 L69.09,47.70 L69.30,46.87 L69.42,46.02 L69.47,45.16 L69.42,44.31 L69.30,43.46 L69.09,42.62 L68.80,41.81 L68.43,41.04 L67.99,40.30 L67.48,39.61 L66.90,38.98 L66.27,38.40 L65.58,37.89 L64.84,37.45 L64.06,37.08 L63.26,36.79 L62.42,36.58 L61.57,36.46 L60.78,36.42 L60.74,35.63 L60.62,34.78 Z" />
+-    <path android:fillColor="#FFFFFF" android:pathData="M54.02,45.14 L54.52,44.87 L54.96,44.52 L55.31,44.08 L55.58,43.58 L55.74,43.04 L55.80,42.48 L55.74,41.92 L55.58,41.38 L55.31,40.88 L54.96,40.44 L54.52,40.09 L54.02,39.82 L53.48,39.66 L52.92,39.60 L38.88,39.60 L38.32,39.66 L37.78,39.82 L37.28,40.09 L36.84,40.44 L36.49,40.88 L36.22,41.38 L36.06,41.92 L36.00,42.48 L36.00,60.12 L36.06,60.68 L36.22,61.22 L36.49,61.72 L36.84,62.16 L37.28,62.51 L37.78,62.78 L38.32,62.94 L38.88,63.00 L52.92,63.00 L53.48,62.94 L54.02,62.78 L54.52,62.51 L54.96,62.16 L55.31,61.72 L55.58,61.22 L55.74,60.68 L55.80,60.12 L55.74,59.56 L55.58,59.02 L55.31,58.52 L54.96,58.08 L54.52,57.73 L54.02,57.46 L53.48,57.30 L52.92,57.24 L41.76,57.24 L41.76,55.08 L48.42,55.08 L48.98,55.02 L49.52,54.86 L50.02,54.59 L50.46,54.24 L50.81,53.80 L51.08,53.30 L51.24,52.76 L51.30,52.20 L51.24,51.64 L51.08,51.10 L50.81,50.60 L50.46,50.16 L50.02,49.81 L49.52,49.54 L48.98,49.38 L48.42,49.32 L41.76,49.32 L41.76,45.36 L52.92,45.36 L53.48,45.30 Z" />
++  <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
++    <path android:pathData="M84.10,54.00 L83.95,55.05 L83.53,56.07 L82.87,57.03 L82.03,57.94 L81.08,58.78 L80.11,59.55 L79.20,60.28 L78.41,61.00 L77.80,61.73 L77.40,62.52 L77.20,63.38 L77.20,64.33 L77.34,65.39 L77.57,66.53 L77.82,67.75 L78.00,69.00 L78.07,70.23 L77.95,71.40 L77.62,72.45 L77.06,73.35 L76.27,74.06 L75.29,74.56 L74.16,74.88 L72.94,75.03 L71.68,75.07 L70.44,75.04 L69.27,75.01 L68.20,75.05 L67.26,75.22 L66.45,75.56 L65.75,76.10 L65.13,76.83 L64.56,77.73 L64.00,78.75 L63.41,79.84 L62.75,80.92 L62.00,81.90 L61.16,82.72 L60.23,83.32 L59.23,83.64 L58.17,83.68 L57.09,83.44 L56.02,82.96 L54.99,82.29 L54.00,81.50 L53.07,80.68 L52.19,79.91 L51.35,79.26 L50.52,78.78 L49.68,78.52 L48.80,78.48 L47.86,78.64 L46.84,78.97 L45.75,79.39 L44.59,79.84 L43.40,80.24 L42.19,80.52 L41.02,80.61 L39.93,80.46 L38.95,80.07 L38.12,79.42 L37.45,78.54 L36.94,77.48 L36.57,76.30 L36.32,75.07 L36.14,73.84 L35.96,72.68 L35.73,71.64 L35.40,70.75 L34.93,70.01 L34.28,69.41 L33.45,68.93 L32.47,68.52 L31.36,68.15 L30.18,67.75 L29.01,67.29 L27.91,66.73 L26.96,66.04 L26.21,65.23 L25.72,64.29 L25.49,63.26 L25.54,62.16 L25.83,61.02 L26.32,59.88 L26.92,58.78 L27.56,57.72 L28.17,56.71 L28.67,55.77 L28.99,54.87 L29.10,54.00 L28.99,53.13 L28.67,52.23 L28.17,51.29 L27.56,50.28 L26.92,49.22 L26.32,48.12 L25.83,46.98 L25.54,45.84 L25.49,44.74 L25.72,43.71 L26.21,42.77 L26.96,41.96 L27.91,41.27 L29.01,40.71 L30.18,40.25 L31.36,39.85 L32.47,39.48 L33.45,39.07 L34.28,38.59 L34.93,37.99 L35.40,37.25 L35.73,36.36 L35.96,35.32 L36.14,34.16 L36.32,32.93 L36.57,31.70 L36.94,30.52 L37.45,29.46 L38.12,28.58 L38.95,27.93 L39.93,27.54 L41.02,27.39 L42.19,27.48 L43.40,27.76 L44.59,28.16 L45.75,28.61 L46.84,29.03 L47.86,29.36 L48.80,29.52 L49.68,29.48 L50.52,29.22 L51.35,28.74 L52.19,28.09 L53.07,27.32 L54.00,26.50 L54.99,25.71 L56.02,25.04 L57.09,24.56 L58.17,24.32 L59.23,24.36 L60.23,24.68 L61.16,25.28 L62.00,26.10 L62.75,27.08 L63.41,28.16 L64.00,29.25 L64.56,30.27 L65.13,31.17 L65.75,31.90 L66.45,32.44 L67.26,32.78 L68.20,32.95 L69.27,32.99 L70.44,32.96 L71.68,32.93 L72.94,32.97 L74.16,33.12 L75.29,33.44 L76.27,33.94 L77.06,34.65 L77.62,35.55 L77.95,36.60 L78.07,37.77 L78.00,39.00 L77.82,40.25 L77.57,41.47 L77.34,42.61 L77.20,43.67 L77.20,44.62 L77.40,45.48 L77.80,46.27 L78.41,47.00 L79.20,47.72 L80.11,48.45 L81.08,49.22 L82.03,50.06 L82.87,50.97 L83.53,51.93 L83.95,52.95 Z">
++      <aapt:attr name="android:fillColor">
++        <gradient android:type="linear" android:startX="26" android:startY="26" android:endX="82" android:endY="82" android:startColor="#FFFFA23C" android:endColor="#FFFF3D77"/>
++      </aapt:attr>
++    </path>
++    <group android:pivotX="54" android:pivotY="55" android:rotation="-10">
++    <path android:fillColor="#477A0F45" android:pathData="M48.5,42 h11 a11,11 0 0 1 11,11 v10 a11,11 0 0 1 -11,11 h-11 a11,11 0 0 1 -11,-11 v-10 a11,11 0 0 1 11,-11 Z"/>
++    <path android:fillColor="#FFE9B8C8" android:pathData="M48.5,39.5 h11 a11,11 0 0 1 11,11 v10 a11,11 0 0 1 -11,11 h-11 a11,11 0 0 1 -11,-11 v-10 a11,11 0 0 1 11,-11 Z"/>
++    <path android:pathData="M48.5,35.5 h11 a11,11 0 0 1 11,11 v9 a11,11 0 0 1 -11,11 h-11 a11,11 0 0 1 -11,-11 v-9 a11,11 0 0 1 11,-11 Z">
++      <aapt:attr name="android:fillColor">
++        <gradient android:type="linear" android:startX="54" android:startY="35.5" android:endX="54" android:endY="66.5" android:startColor="#FFFFFFFF" android:endColor="#FFFFE9DC"/>
++      </aapt:attr>
++    </path>
++      <path android:strokeColor="#FF3A1169" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M61,43.5 H47.5 V58.5 H61 M47.5,51 H58"/>
++    </group>
++  </group>
+ </vector>
+diff --git a/app/src/main/res/drawable/ic_icon_flower_mono.xml b/app/src/main/res/drawable/ic_icon_flower_mono.xml
+index 86d7bdf..00f309c 100644
+--- a/app/src/main/res/drawable/ic_icon_flower_mono.xml
++++ b/app/src/main/res/drawable/ic_icon_flower_mono.xml
+@@ -1,6 +1,11 @@
+ <vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
+     android:width="108dp" android:height="108dp"
+     android:viewportWidth="108" android:viewportHeight="108">
+-    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M60.12,33.14 L59.75,32.36 L59.31,31.62 L58.80,30.93 L58.22,30.30 L57.59,29.72 L56.90,29.21 L56.16,28.77 L55.39,28.40 L54.58,28.11 L53.74,27.90 L52.89,27.78 L52.04,27.73 L51.18,27.78 L50.33,27.90 L49.50,28.11 L48.69,28.40 L47.91,28.77 L47.18,29.21 L46.49,29.72 L45.90,30.25 L45.31,29.72 L44.62,29.21 L43.89,28.77 L43.11,28.40 L42.30,28.11 L41.47,27.90 L40.62,27.78 L39.76,27.73 L38.91,27.78 L38.06,27.90 L37.22,28.11 L36.41,28.40 L35.64,28.77 L34.90,29.21 L34.21,29.72 L33.58,30.30 L33.00,30.93 L32.49,31.62 L32.05,32.36 L31.68,33.14 L31.39,33.94 L31.18,34.78 L31.06,35.63 L31.02,36.42 L30.23,36.46 L29.38,36.58 L28.54,36.79 L27.74,37.08 L26.96,37.45 L26.22,37.89 L25.53,38.40 L24.90,38.98 L24.32,39.61 L23.81,40.30 L23.37,41.04 L23.00,41.81 L22.71,42.62 L22.50,43.46 L22.38,44.31 L22.33,45.16 L22.38,46.02 L22.50,46.87 L22.71,47.70 L23.00,48.51 L23.37,49.29 L23.81,50.02 L24.32,50.71 L24.85,51.30 L24.32,51.89 L23.81,52.58 L23.37,53.31 L23.00,54.09 L22.71,54.90 L22.50,55.73 L22.38,56.58 L22.33,57.44 L22.38,58.29 L22.50,59.14 L22.71,59.98 L23.00,60.79 L23.37,61.56 L23.81,62.30 L24.32,62.99 L24.90,63.62 L25.53,64.20 L26.22,64.71 L26.96,65.15 L27.74,65.52 L28.54,65.81 L29.38,66.02 L30.23,66.14 L31.02,66.18 L31.06,66.97 L31.18,67.82 L31.39,68.66 L31.68,69.46 L32.05,70.24 L32.49,70.98 L33.00,71.67 L33.58,72.30 L34.21,72.88 L34.90,73.39 L35.64,73.83 L36.41,74.20 L37.22,74.49 L38.06,74.70 L38.91,74.82 L39.76,74.87 L40.62,74.82 L41.47,74.70 L42.30,74.49 L43.11,74.20 L43.89,73.83 L44.62,73.39 L45.31,72.88 L45.90,72.35 L46.49,72.88 L47.18,73.39 L47.91,73.83 L48.69,74.20 L49.50,74.49 L50.33,74.70 L51.18,74.82 L52.04,74.87 L52.89,74.82 L53.74,74.70 L54.58,74.49 L55.39,74.20 L56.16,73.83 L56.90,73.39 L57.59,72.88 L58.22,72.30 L58.80,71.67 L59.31,70.98 L59.75,70.24 L60.12,69.46 L60.41,68.66 L60.62,67.82 L60.74,66.97 L60.78,66.18 L61.57,66.14 L62.42,66.02 L63.26,65.81 L64.06,65.52 L64.84,65.15 L65.58,64.71 L66.27,64.20 L66.90,63.62 L67.48,62.99 L67.99,62.30 L68.43,61.56 L68.80,60.79 L69.09,59.98 L69.30,59.14 L69.42,58.29 L69.47,57.44 L69.42,56.58 L69.30,55.73 L69.09,54.90 L68.80,54.09 L68.43,53.31 L67.99,52.58 L67.48,51.89 L66.95,51.30 L67.48,50.71 L67.99,50.02 L68.43,49.29 L68.80,48.51 L69.09,47.70 L69.30,46.87 L69.42,46.02 L69.47,45.16 L69.42,44.31 L69.30,43.46 L69.09,42.62 L68.80,41.81 L68.43,41.04 L67.99,40.30 L67.48,39.61 L66.90,38.98 L66.27,38.40 L65.58,37.89 L64.84,37.45 L64.06,37.08 L63.26,36.79 L62.42,36.58 L61.57,36.46 L60.78,36.42 L60.74,35.63 L60.62,34.78 L60.41,33.94 Z M53.48,45.30 L52.92,45.36 L41.76,45.36 L41.76,49.32 L48.42,49.32 L48.98,49.38 L49.52,49.54 L50.02,49.81 L50.46,50.16 L50.81,50.60 L51.08,51.10 L51.24,51.64 L51.30,52.20 L51.24,52.76 L51.08,53.30 L50.81,53.80 L50.46,54.24 L50.02,54.59 L49.52,54.86 L48.98,55.02 L48.42,55.08 L41.76,55.08 L41.76,57.24 L52.92,57.24 L53.48,57.30 L54.02,57.46 L54.52,57.73 L54.96,58.08 L55.31,58.52 L55.58,59.02 L55.74,59.56 L55.80,60.12 L55.74,60.68 L55.58,61.22 L55.31,61.72 L54.96,62.16 L54.52,62.51 L54.02,62.78 L53.48,62.94 L52.92,63.00 L38.88,63.00 L38.32,62.94 L37.78,62.78 L37.28,62.51 L36.84,62.16 L36.49,61.72 L36.22,61.22 L36.06,60.68 L36.00,60.12 L36.00,42.48 L36.06,41.92 L36.22,41.38 L36.49,40.88 L36.84,40.44 L37.28,40.09 L37.78,39.82 L38.32,39.66 L38.88,39.60 L52.92,39.60 L53.48,39.66 L54.02,39.82 L54.52,40.09 L54.96,40.44 L55.31,40.88 L55.58,41.38 L55.74,41.92 L55.80,42.48 L55.74,43.04 L55.58,43.58 L55.31,44.08 L54.96,44.52 L54.52,44.87 L54.02,45.14 Z" />
+-    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M59.27,73.52 L59.88,73.91 L60.34,74.13 L60.81,74.30 L61.31,74.42 L61.81,74.50 L62.28,74.52 L62.30,74.99 L62.38,75.49 L62.50,75.99 L62.67,76.46 L62.89,76.92 L63.15,77.36 L63.46,77.77 L63.80,78.15 L64.17,78.49 L64.58,78.79 L65.02,79.05 L65.48,79.27 L65.96,79.44 L66.45,79.56 L66.95,79.64 L67.46,79.66 L67.97,79.64 L68.47,79.56 L68.97,79.44 L69.45,79.27 L69.91,79.05 L70.34,78.79 L70.75,78.49 L71.10,78.17 L71.45,78.49 L71.86,78.79 L72.29,79.05 L72.75,79.27 L73.23,79.44 L73.73,79.56 L74.23,79.64 L74.74,79.66 L75.25,79.64 L75.75,79.56 L76.24,79.44 L76.72,79.27 L77.18,79.05 L77.62,78.79 L78.03,78.49 L78.40,78.15 L78.74,77.77 L79.05,77.36 L79.31,76.92 L79.53,76.46 L79.70,75.99 L79.82,75.49 L79.90,74.99 L79.92,74.52 L80.39,74.50 L80.89,74.42 L81.39,74.30 L81.86,74.13 L82.32,73.91 L82.76,73.65 L83.17,73.34 L83.55,73.00 L83.89,72.63 L84.19,72.22 L84.45,71.78 L84.67,71.32 L84.84,70.84 L84.96,70.35 L85.04,69.85 L85.06,69.34 L85.04,68.83 L84.96,68.33 L84.84,67.83 L84.67,67.35 L84.45,66.89 L84.19,66.46 L83.89,66.05 L83.57,65.70 L83.89,65.35 L84.19,64.94 L84.45,64.51 L84.67,64.05 L84.84,63.57 L84.96,63.07 L85.04,62.57 L85.06,62.06 L85.04,61.55 L84.96,61.05 L84.84,60.56 L84.67,60.08 L84.45,59.62 L84.19,59.18 L83.89,58.77 L83.55,58.40 L83.17,58.06 L82.76,57.75 L82.32,57.49 L81.86,57.27 L81.39,57.10 L80.89,56.98 L80.39,56.90 L79.92,56.88 L79.90,56.41 L79.82,55.91 L79.70,55.41 L79.53,54.94 L79.31,54.48 L79.05,54.04 L78.74,53.63 L78.40,53.25 L78.03,52.91 L77.62,52.61 L77.18,52.35 L76.72,52.13 L76.24,51.96 L75.75,51.84 L75.25,51.76 L74.74,51.74 L74.23,51.76 L73.73,51.84 L73.23,51.96 L72.75,52.13 L72.29,52.35 L71.86,52.61 L71.45,52.91 L71.10,53.23 L70.75,52.91 L70.34,52.61 L69.64,52.22 L69.88,52.63 L70.25,53.41 L70.59,54.36 L70.85,55.34 L71.01,56.35 L71.06,57.36 L71.02,58.37 L70.88,59.38 L70.75,59.93 L73.36,56.09 L73.55,55.88 L73.78,55.73 L74.05,55.64 L74.34,55.62 L74.62,55.68 L74.87,55.81 L75.08,56.01 L75.23,56.25 L75.31,56.52 L75.33,56.80 L75.26,57.08 L73.11,62.82 L76.50,62.82 L76.79,62.86 L77.06,62.98 L77.29,63.16 L77.46,63.40 L77.56,63.67 L77.58,63.97 L77.52,64.25 L77.39,64.51 L69.29,76.21 L69.10,76.43 L68.85,76.58 L68.58,76.66 L68.29,76.67 L68.01,76.61 L67.76,76.47 L67.56,76.27 L67.41,76.03 L67.33,75.75 L67.33,75.47 L67.40,75.19 L69.94,69.03 L66.60,69.03 L66.31,68.99 L66.04,68.88 L65.82,68.69 L65.65,68.46 L65.55,68.18 L65.52,67.89 L65.58,67.60 L65.71,67.34 L66.72,65.86 L66.40,66.08 L65.66,66.52 L64.60,67.03 L63.65,67.36 L62.81,67.57 L62.26,67.66 L62.17,68.21 L61.96,69.05 L61.57,70.15 L61.12,71.06 L60.60,71.93 L59.99,72.74 Z" />
++  <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
++    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M84.10,54.00 L83.95,55.05 L83.53,56.07 L82.87,57.03 L82.03,57.94 L81.08,58.78 L80.11,59.55 L79.20,60.28 L78.41,61.00 L77.80,61.73 L77.40,62.52 L77.20,63.38 L77.20,64.33 L77.34,65.39 L77.57,66.53 L77.82,67.75 L78.00,69.00 L78.07,70.23 L77.95,71.40 L77.62,72.45 L77.06,73.35 L76.27,74.06 L75.29,74.56 L74.16,74.88 L72.94,75.03 L71.68,75.07 L70.44,75.04 L69.27,75.01 L68.20,75.05 L67.26,75.22 L66.45,75.56 L65.75,76.10 L65.13,76.83 L64.56,77.73 L64.00,78.75 L63.41,79.84 L62.75,80.92 L62.00,81.90 L61.16,82.72 L60.23,83.32 L59.23,83.64 L58.17,83.68 L57.09,83.44 L56.02,82.96 L54.99,82.29 L54.00,81.50 L53.07,80.68 L52.19,79.91 L51.35,79.26 L50.52,78.78 L49.68,78.52 L48.80,78.48 L47.86,78.64 L46.84,78.97 L45.75,79.39 L44.59,79.84 L43.40,80.24 L42.19,80.52 L41.02,80.61 L39.93,80.46 L38.95,80.07 L38.12,79.42 L37.45,78.54 L36.94,77.48 L36.57,76.30 L36.32,75.07 L36.14,73.84 L35.96,72.68 L35.73,71.64 L35.40,70.75 L34.93,70.01 L34.28,69.41 L33.45,68.93 L32.47,68.52 L31.36,68.15 L30.18,67.75 L29.01,67.29 L27.91,66.73 L26.96,66.04 L26.21,65.23 L25.72,64.29 L25.49,63.26 L25.54,62.16 L25.83,61.02 L26.32,59.88 L26.92,58.78 L27.56,57.72 L28.17,56.71 L28.67,55.77 L28.99,54.87 L29.10,54.00 L28.99,53.13 L28.67,52.23 L28.17,51.29 L27.56,50.28 L26.92,49.22 L26.32,48.12 L25.83,46.98 L25.54,45.84 L25.49,44.74 L25.72,43.71 L26.21,42.77 L26.96,41.96 L27.91,41.27 L29.01,40.71 L30.18,40.25 L31.36,39.85 L32.47,39.48 L33.45,39.07 L34.28,38.59 L34.93,37.99 L35.40,37.25 L35.73,36.36 L35.96,35.32 L36.14,34.16 L36.32,32.93 L36.57,31.70 L36.94,30.52 L37.45,29.46 L38.12,28.58 L38.95,27.93 L39.93,27.54 L41.02,27.39 L42.19,27.48 L43.40,27.76 L44.59,28.16 L45.75,28.61 L46.84,29.03 L47.86,29.36 L48.80,29.52 L49.68,29.48 L50.52,29.22 L51.35,28.74 L52.19,28.09 L53.07,27.32 L54.00,26.50 L54.99,25.71 L56.02,25.04 L57.09,24.56 L58.17,24.32 L59.23,24.36 L60.23,24.68 L61.16,25.28 L62.00,26.10 L62.75,27.08 L63.41,28.16 L64.00,29.25 L64.56,30.27 L65.13,31.17 L65.75,31.90 L66.45,32.44 L67.26,32.78 L68.20,32.95 L69.27,32.99 L70.44,32.96 L71.68,32.93 L72.94,32.97 L74.16,33.12 L75.29,33.44 L76.27,33.94 L77.06,34.65 L77.62,35.55 L77.95,36.60 L78.07,37.77 L78.00,39.00 L77.82,40.25 L77.57,41.47 L77.34,42.61 L77.20,43.67 L77.20,44.62 L77.40,45.48 L77.80,46.27 L78.41,47.00 L79.20,47.72 L80.11,48.45 L81.08,49.22 L82.03,50.06 L82.87,50.97 L83.53,51.93 L83.95,52.95 Z M48.5,37.5 h11 a11,11 0 0 1 11,11 v11 a11,11 0 0 1 -11,11 h-11 a11,11 0 0 1 -11,-11 v-11 a11,11 0 0 1 11,-11 Z"/>
++    <group android:pivotX="54" android:pivotY="55" android:rotation="-10">
++      <path android:strokeColor="#FF000000" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M61,43.5 H47.5 V58.5 H61 M47.5,51 H58"/>
++    </group>
++  </group>
+ </vector>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index e5f7497..1213eb4 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -6,5 +6,5 @@
+     <color name="ic_icon_ebadge_bg">#1C1B1F</color>
+     <color name="ic_icon_clover_bg">#1F2352</color>
+     <color name="ic_icon_smile_bg">#1C1B1F</color>
+-    <color name="ic_icon_flower_bg">#FFF4EC</color>
++    <color name="ic_icon_flower_bg">#34105C</color>
+ </resources>
+diff --git a/release-notes/12.2.1DX1.md b/release-notes/12.2.1DX1.md
+new file mode 100644
+index 0000000..bd61d0c
+--- /dev/null
++++ b/release-notes/12.2.1DX1.md
+@@ -0,0 +1,9 @@
++# Expressive Keyboard Pro 12.2.1DX1
++
++Developer build. Not a public release.
++
++- New look for the Settings home: search bar, compact What's new card, new tiles and a full-width bottom bar
++- New look for all four Themes tabs: Themes, Custom, App and Auto
++- Size and position redesigned: a live drawing of your layout on top, big drag bars, sample keys, a sliding phone for one-handed mode and profile cards
++- New E app icon
++- The developer build installs next to the normal app

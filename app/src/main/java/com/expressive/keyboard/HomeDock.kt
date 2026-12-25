@@ -249,12 +249,12 @@ internal fun HomeDockBar(scroll: ScrollState, viewport: () -> LayoutCoordinates?
         exit = slideOutVertically(tween(180)) { it * 2 } + fadeOut(tween(120))
     ) {
         Row(
-            Modifier.navigationBarsPadding().padding(bottom = 14.dp),
+            Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(shape = CircleShape, color = cs.inverseSurface, shadowElevation = 8.dp) {
-                Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Surface(Modifier.fillMaxWidth(), shape = CircleShape, color = cs.inverseSurface, shadowElevation = 8.dp) {
+                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     DOCK.forEachIndexed { i, d ->
                         DockItem(d, i == active) {
                             lockUntil[0] = SystemClock.uptimeMillis() + 1100L
@@ -265,30 +265,6 @@ internal fun HomeDockBar(scroll: ScrollState, viewport: () -> LayoutCoordinates?
                             }
                         }
                     }
-                }
-            }
-            val open = HomeDock.searchOpen
-            val corner by animateDpAsState(if (open) 18.dp else 28.dp, spring(dampingRatio = 0.5f, stiffness = 400f), label = "dockFabCorner")
-            Surface(
-                onClick = {
-                    if (open) {
-                        HomeDock.closeTick = HomeDock.closeTick + 1
-                    } else {
-                        HomeDock.searchTick = HomeDock.searchTick + 1
-                        scope.launch { scroll.animateScrollTo(0) }
-                    }
-                },
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(corner),
-                color = cs.primary,
-                contentColor = cs.onPrimary,
-                shadowElevation = 8.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    MotionIcon(
-                        if (open) Icons.Rounded.Close else Icons.Rounded.Search, cs.onPrimary, IconMotion.WIGGLE,
-                        Modifier.size(26.dp), playWhen = open
-                    )
                 }
             }
         }

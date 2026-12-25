@@ -476,8 +476,9 @@ internal fun SettingsPageScaffold(
             // 12.0.0 beta 3: the pages that change the look of the keyboard dock its picture here, outside the scrolling part
             // 12.1.0 beta 92: the Themes page pins a short "Now wearing" strip instead of the big picture
             if (newLook && bodyReady && page == SettingsPage.THEMES) NowWearingStrip(settings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            else if (newLook && bodyReady && page == SettingsPage.SIZE) SizeHero(settings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             else if (newLook && bodyReady && page in DOCK_PAGES) PreviewDock(settings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            if (newLook && bodyReady && page !in CONCEPT_PAGES && page != SettingsPage.ANIMATIONS) SectionChips(sections, pageScroll)
+            if (newLook && bodyReady && page !in CONCEPT_PAGES && page != SettingsPage.ANIMATIONS && page != SettingsPage.SIZE) SectionChips(sections, pageScroll)
             Column(
                 modifier = Modifier.fillMaxSize().onPlaced { sections.viewport = it }
                     .verticalScroll(pageScroll).padding(horizontal = 16.dp).navigationBarsPadding()
@@ -524,7 +525,7 @@ internal fun SettingsPageScaffold(
                             KeyboardSizePage(settings)
                             MergedTab(tabInfo) { LayoutProfilesPage() }
                         }
-                        SettingsPage.KEYS -> KeysPage(settings, onNavigate)
+                        SettingsPage.KEYS -> KeysRedesignPage(settings, onNavigate)
                         SettingsPage.LAYOUT -> LayoutEditorPage(settings)
                         SettingsPage.LONG_PRESS -> LongPressPage(settings)
                         SettingsPage.TOOLBAR -> {
@@ -557,7 +558,7 @@ internal fun SettingsPageScaffold(
                 Spacer(Modifier.height(if (page in FLOATING_PAGES || ownHeader) 120.dp else 24.dp))
             }
         }
-        if (page in FLOATING_PAGES && !keyboardUp()) FloatingFrame(tabInfo, { tabIndex = it }, Modifier.align(Alignment.BottomCenter), if (showTest) ({ tryOpen = !tryOpen }) else null)
+        if (page in FLOATING_PAGES && !keyboardUp()) FloatingFrame(tabInfo, { tabIndex = it }, Modifier.align(Alignment.BottomCenter), if (showTest) ({ tryOpen = !tryOpen }) else null, themed = page == SettingsPage.THEMES || page == SettingsPage.SIZE)
         // beta 53: the floating dock of the Settings home (phones)
         if (ownHeader) HomeDockBar(pageScroll, { sections.viewport }, Modifier.align(Alignment.BottomCenter))
         if (ownHeader) HomeStatusScrim(Modifier.align(Alignment.TopStart))
@@ -727,13 +728,8 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
                         for (p in pins) CategoryTile(p, i++, selected = p == selected || p == selected?.parent, expressive = expressive) { onNavigate(p) }
                     }
                 }
-                if (grid) {
-                    HomeWideCard(
-                        Icons.Rounded.Edit, tr("Arrange important settings"),
-                        uiL("Pin pages to the top, drag into your order", "Закрепите страницы сверху и расставьте по порядку"),
-                        3, expressive, clock, ord++
-                    ) { editingPins = true }
-                } else SettingsSection(null) {
+                // phones: the Arrange pill sits next to the Appearance title
+                if (!grid) SettingsSection(null) {
                     ActionItem(
                         Icons.Rounded.Edit, "Arrange important settings", "Pin pages to the top and drag them into your order",
                         onClick = { editingPins = true }
@@ -747,7 +743,7 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
             ).filter { it !in pins }
             if (looks.isNotEmpty()) {
                 if (grid) {
-                    HomeSectionTitle("Внешний вид", clock, ord++)
+                    HomeSectionTitle("Внешний вид", clock, ord++, if (arranger == null) ({ editingPins = true }) else null)
                     HomeBentoGrid(looks, i, expressive, clock, ord, onNavigate)
                     ord += looks.size
                     i += looks.size
@@ -769,7 +765,8 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
                 if (grid) {
                     HomeSectionTitle(title, clock, ord++)
                     if (title == "Ввод") HomeListGroup(pages, i, expressive, clock, ord, onNavigate)
-                    else HomeChipFlow(pages, i, expressive, clock, ord, onNavigate)
+                    else if (title == "Инструменты") HomeBlockGrid(pages, i, clock, ord, onNavigate)
+                    else HomeShapeRow(pages, i, clock, ord, onNavigate)
                     ord += pages.size
                     i += pages.size
                     if (showMic) HomeWideCard(

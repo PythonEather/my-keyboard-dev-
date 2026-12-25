@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 
 internal fun hhmm(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 
-private fun readLimited(input: InputStream, limit: Int): ByteArray {
+internal fun readLimited(input: InputStream, limit: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val buf = ByteArray(8192)
     while (out.size() <= limit) {
@@ -358,101 +358,6 @@ internal fun SaveThemeAction() {
 // themes by app and time: AutoThemesPage moved to ThemesRedesign.kt in beta 92
 
 // ---------------------------------------------------------------------------------------------- layout profiles
-
-@Composable
-internal fun LayoutProfilesPage() {
-    val context = LocalContext.current
-    var tick by remember { mutableIntStateOf(0) }
-    val names = remember(tick) { LayoutProfiles.names(context) }
-    var naming by remember { mutableStateOf(false) }
-    var exporting by remember { mutableStateOf<String?>(null) }
-    var confirmDelete by remember { mutableStateOf<String?>(null) }
-
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        val name = exporting
-        exporting = null
-        if (uri != null && name != null) {
-            val ok = runCatching {
-                val text = LayoutProfiles.export(context, name) ?: error("missing")
-                context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("no stream")
-            }.isSuccess
-            Toast.makeText(context, if (ok) tr("Profile exported") else tr("Export failed"), Toast.LENGTH_SHORT).show()
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            val result = runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it, 70_000) } ?: error("Could not open the file")
-                LayoutProfiles.import(context, String(bytes)).getOrThrow()
-            }
-            result.onSuccess { Toast.makeText(context, tr("Imported: {0}", it), Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, tr("Import failed: {0}", it.message ?: ""), Toast.LENGTH_LONG).show() }
-            tick++
-        }
-    }
-
-    InfoBanner(
-        Icons.Rounded.Straighten,
-        "A profile saves your key size, gaps, margins, one-hand and floating setup, DPI and emoji key. Colours and themes are not part of it."
-    )
-    SettingsSection("Your profiles") {
-        if (names.isEmpty()) {
-            EmptyStateCard(
-                Icons.Rounded.Add, "No profiles yet", "Save the current layout and switch back any time",
-                "Save the current layout as a profile"
-            ) { naming = true }
-        } else {
-            for (n in names) {
-                ActionCard(
-                    Icons.Rounded.Straighten, n, "Tap to switch to it",
-                    onClick = {
-                        val ok = LayoutProfiles.apply(context, n)
-                        Toast.makeText(context, if (ok) tr("Applied: {0}", n) else tr("This profile is empty"), Toast.LENGTH_SHORT).show()
-                    },
-                    trailing = {
-                        Row {
-                            IconButton(onClick = { exporting = n; exportLauncher.launch("layout-$n.json") }) {
-                                Icon(Icons.Rounded.Share, tr("Export"))
-                            }
-                            IconButton(onClick = { confirmDelete = n }) {
-                                Icon(Icons.Rounded.DeleteOutline, tr("Удалить"), tint = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
-                )
-            }
-            ActionCard(Icons.Rounded.Save, "Save the current layout as a profile", null, onClick = { naming = true }, trailing = {})
-        }
-    }
-    SettingsSection("Share a profile") {
-        ActionCard(
-            Icons.Rounded.FileDownload, "Import a profile file", "From a friend. Only layout values are read from it",
-            onClick = { importLauncher.launch(arrayOf("*/*")) }
-        )
-        GroupItem {
-            Text(
-                tr("To send a profile to a friend, use the share button on its card."),
-                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-    if (naming) NameDialog("Name this profile", { naming = false }) { name ->
-        naming = false
-        if (LayoutProfiles.save(context, name)) tick++ else Toast.makeText(context, tr("Could not save: empty name or too many profiles"), Toast.LENGTH_LONG).show()
-    }
-    confirmDelete?.let { n ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text(tr("Удалить «{0}»?", n)) },
-            confirmButton = {
-                Button(onClick = { LayoutProfiles.delete(context, n); confirmDelete = null; tick++ }) { Text(tr("Удалить")) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Отмена")) } }
-        )
-    }
-}
 
 // ---------------------------------------------------------------------------------------------- typing stats
 

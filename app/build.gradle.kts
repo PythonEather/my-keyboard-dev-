@@ -30,8 +30,8 @@ android {
         applicationId = "com.pythoneather.expressivekeyboardpro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 331
-        versionName = "12.2.0"
+        versionCode = 334
+        versionName = "12.2.1DX2"
         // QuickJS is compiled with optimizations in every build type: debug builds used -O0 and ran scripts several times slower
         externalNativeBuild {
             ndkBuild {
@@ -94,6 +94,8 @@ android {
         release {
             // ревизия git и путь к проекту не попадают в APK
             vcsInfo.include = false
+            // developer builds (names with a D, like 12.2.1DX1) install next to the real app instead of over it
+            if (defaultConfig.versionName?.contains("D") == true) applicationIdSuffix = ".dev"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

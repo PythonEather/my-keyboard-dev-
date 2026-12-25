@@ -248,6 +248,31 @@ internal fun LookThumb(name: String?, settings: KeyboardSettings, modifier: Modi
     BakedSkinPreview(shown.skinPlugin, PluginRepository.skinPlugin(shown), shown, keyboardIsDark(shown), modifier)
 }
 
+@Composable
+private fun TrHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+}
+
+/** Equal pills in one row; the chosen one is filled with the accent. */
+@Composable
+private fun TrPills(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { (id, label) ->
+            val on = id == selected
+            val bg by animateColorAsState(if (on) cs.primary else glassSurface(cs.surfaceBright), label = "trPillBg")
+            val corner by animateDpAsState(if (on) 18.dp else 24.dp, label = "trPillCorner")
+            Box(
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(corner)).background(bg).clickable { onSelect(id) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                    color = if (on) cs.onPrimary else cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ pinned strip
 
 /** Pinned under the tabs of the Themes page: what the keyboard wears now. The round button opens a box to type in. */
@@ -256,7 +281,6 @@ internal fun NowWearingStrip(settings: KeyboardSettings, modifier: Modifier = Mo
     val cs = MaterialTheme.colorScheme
     val dark = keyboardIsDark(settings)
     val plugin = PluginRepository.skinPlugin(settings)
-    val palette = rememberKeyPalette(settings)
     var typing by rememberSaveable { mutableStateOf(false) }
     val design = DesignStyle.entries.firstOrNull { it.skin == settings.skinPlugin }
     val name = when {
@@ -266,33 +290,15 @@ internal fun NowWearingStrip(settings: KeyboardSettings, modifier: Modifier = Mo
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.fillMaxWidth().trCard(radius = 30.dp).padding(10.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.primary)
+                .clickable(onClickLabel = uiL("Try typing", "Печатать")) { typing = !typing }.padding(horizontal = 12.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            BakedSkinPreview(settings.skinPlugin, plugin, settings, dark, Modifier.size(width = 92.dp, height = 58.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    uiL("NOW WEARING", "ВЫБРАНА СЕЙЧАС"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                    color = cs.onSurfaceVariant, letterSpacing = 1.sp, maxLines = 1
-                )
-                Text(
-                    name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TrDot(palette.accent)
-                    TrDot(palette.func)
-                    TrDot(palette.onLetter)
-                    TrDot(palette.background, outline = true)
-                }
-            }
-            Box(
-                Modifier.size(52.dp).clip(CircleShape).background(if (typing) cs.primaryContainer else cs.primary)
-                    .clickable { typing = !typing },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Keyboard, uiL("Try typing", "Печатать"), tint = if (typing) cs.onPrimaryContainer else cs.onPrimary)
+            BakedSkinPreview(settings.skinPlugin, plugin, settings, dark, Modifier.size(width = 128.dp, height = 58.dp))
+            Column(Modifier.weight(1f)) {
+                Text(uiL("Now wearing", "Выбрана сейчас"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.onPrimary)
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.onPrimary, maxLines = 2)
             }
         }
         AnimatedVisibility(visible = typing) {
@@ -318,31 +324,19 @@ private fun TrThemeCard(
     t: TrTheme, selected: Boolean, plugin: KeyboardPlugin?, settings: KeyboardSettings, dark: Boolean, width: Dp, onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
-    val corner by animateDpAsState(if (selected) 32.dp else 24.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "trCardCorner")
-    val bg by animateColorAsState(if (selected) cs.primaryContainer else glassSurface(cs.surfaceBright), label = "trCardBg")
-    val outline = cs.primary
-    // the corner and the colour are read while drawing, so the card with its keyboard picture is not rebuilt on every frame
+    val corner by animateDpAsState(if (selected) 32.dp else 28.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "trCardCorner")
+    val shape = RoundedCornerShape(corner)
     Column(
-        Modifier.width(width).roundedLayer { corner }
-            .drawBehind {
-                drawRect(bg)
-                if (selected) {
-                    val w = 3.dp.toPx()
-                    drawRoundRect(outline, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(corner.toPx() - w / 2), style = Stroke(w))
-                }
-            }
-            .clickable(onClick = onClick).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        Modifier.width(width).clip(shape).background(if (selected) cs.primaryContainer else glassSurface(cs.surfaceBright))
+            .then(if (selected) Modifier.border(3.dp, cs.primary, shape) else Modifier)
+            .clickable(onClick = onClick).padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        BakedSkinPreview(t.skinId, plugin, settings, dark, Modifier.fillMaxWidth().height(112.dp))
+        BakedSkinPreview(t.skinId, plugin, settings, dark, Modifier.fillMaxWidth().height(84.dp))
         Text(
-            t.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-            color = if (selected) cs.onPrimaryContainer else cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            t.subtitle, style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) cs.onPrimaryContainer.copy(alpha = 0.8f) else cs.onSurfaceVariant,
-            maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis
+            t.title, Modifier.padding(start = 4.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold, color = if (selected) cs.onPrimaryContainer else cs.onSurface,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -360,79 +354,50 @@ internal fun ThemesGalleryTab(settings: KeyboardSettings, onNavigate: (SettingsP
     val all = DesignStyle.entries.map { TrTheme(tr(it.title), tr(it.subtitle), it.skin, trGroup(it)) } +
         extra.map { TrTheme(tr(it.name), if (it.builtIn) "" else uiL("Your theme", "Своя тема"), it.id, 4) }
     val shown = if (filter == 0) all else all.filter { it.group == filter }
-    val listState = rememberLazyListState()
-    val cardWidth = (LocalConfiguration.current.screenWidthDp * 0.74f).coerceIn(230f, 320f).dp
-    // the carousel opens on the theme you wear now
-    LaunchedEffect(filter) {
-        val i = shown.indexOfFirst { it.skinId == settings.skinPlugin }
-        listState.scrollToItem(if (i >= 0) i else 0)
-    }
     val current = PluginRepository.skinPlugin(settings)
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TrChip(uiL("All", "Все"), filter == 0) { filter = 0 }
-            TrChip(uiL("Material", "Material"), filter == 1) { filter = 1 }
-            TrChip(uiL("Brands", "Бренды"), filter == 2) { filter = 2 }
-            TrChip(uiL("Glass", "Стекло"), filter == 3) { filter = 3 }
-            if (extra.isNotEmpty()) TrChip(uiL("More", "Ещё"), filter == 4) { filter = 4 }
-        }
+        TrPills(
+            listOf("0" to uiL("All", "Все"), "1" to "Material", "2" to uiL("Brands", "Бренды"), "3" to uiL("Glass", "Стекло")) +
+                if (extra.isNotEmpty()) listOf("4" to uiL("More", "Ещё")) else emptyList(),
+            filter.toString()
+        ) { filter = it.toInt() }
 
-        LazyRow(
-            Modifier.fillMaxWidth().trBleed(),
-            state = listState,
-            flingBehavior = rememberSnapFlingBehavior(listState),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp)
-        ) {
-            items(shown, key = { it.skinId }) { t ->
-                val plugin = plugins.firstOrNull { it.id == t.skinId }
-                TrThemeCard(t, settings.skinPlugin == t.skinId, plugin, settings, dark, cardWidth) {
-                    val d = DesignStyle.entries.firstOrNull { it.skin == t.skinId }
-                    if (d != null) d.apply(context) else ThemeEditor.apply(context, t.skinId)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = (maxWidth - 10.dp) / 2
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                shown.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { t ->
+                            val plugin = plugins.firstOrNull { it.id == t.skinId }
+                            TrThemeCard(t, settings.skinPlugin == t.skinId, plugin, settings, dark, cell) {
+                                val d = DesignStyle.entries.firstOrNull { it.skin == t.skinId }
+                                if (d != null) d.apply(context) else ThemeEditor.apply(context, t.skinId)
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        val dots = shown.size.coerceAtMost(10)
-        if (dots > 1) {
-            val cur by remember(dots, listState) {
-                derivedStateOf { if (listState.canScrollForward) listState.firstVisibleItemIndex else dots - 1 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                repeat(dots) { i ->
-                    val on = i == cur.coerceIn(0, dots - 1)
-                    val w by animateDpAsState(if (on) 22.dp else 8.dp, label = "trDotW")
-                    Box(
-                        Modifier.padding(horizontal = 3.dp).size(width = w, height = 8.dp).clip(CircleShape)
-                            .background(if (on) cs.primary else cs.outlineVariant)
-                    )
-                }
-            }
-        }
-
-        TrLabel(uiL("Brightness", "Яркость"))
-        TrSegments(
-            listOf(
-                "SYSTEM" to uiL("Auto", "Авто"), "LIGHT" to uiL("Light", "Светлая"),
-                "DARK" to uiL("Dark", "Тёмная"), "AMOLED" to "AMOLED"
-            ),
+        TrHeading(uiL("Brightness", "Яркость"))
+        TrPills(
+            listOf("SYSTEM" to uiL("Auto", "Авто"), "LIGHT" to uiL("Light", "Светлая"), "DARK" to uiL("Dark", "Тёмная"), "AMOLED" to "AMOLED"),
             settings.themeMode
         ) { m -> KeyboardPrefs.edit(context) { putString("theme_mode", m) } }
 
-        Column(Modifier.fillMaxWidth().trCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            TrLabel(uiL("Accent & key colors", "Акцент и цвета клавиш"), Modifier.padding(start = 0.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                TrAccentChoices.forEach { c ->
-                    ColorDot(Color(c), settings.colorAccent == c, 40.dp) { KeyboardPrefs.edit(context) { putInt("color_accent", c) } }
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TrAccentChoices.forEach { c ->
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).border(2.dp, cs.outline, CircleShape).clickable { onNavigate(SettingsPage.COLORS) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.ColorLens, uiL("More colors", "Другие цвета"), Modifier.size(20.dp), tint = cs.onSurfaceVariant)
-                }
+                    Modifier.size(40.dp).clip(CircleShape).background(Color(c))
+                        .then(if (settings.colorAccent == c) Modifier.border(3.dp, cs.onSurface, CircleShape) else Modifier)
+                        .clickable { KeyboardPrefs.edit(context) { putInt("color_accent", c) } }
+                )
             }
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(15.dp)).background(cs.primary).clickable { onNavigate(SettingsPage.COLORS) },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.Add, uiL("More colors", "Другие цвета"), tint = cs.onPrimary) }
         }
 
         Column(Modifier.fillMaxWidth().trCard().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -489,13 +454,13 @@ private fun TrTile(icon: ImageVector, label: String, blob: Color, onBlob: Color,
 /** A card on a shelf: a picture, a name, one line under it and a small menu in the corner. */
 @Composable
 private fun TrShelfCard(
-    selected: Boolean, title: String, subtitle: String, menu: List<TrMenuItem>, onClick: () -> Unit, thumb: @Composable () -> Unit
+    selected: Boolean, title: String, subtitle: String, width: Dp, menu: List<TrMenuItem>, onClick: () -> Unit, thumb: @Composable () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(26.dp)
     Box(
-        Modifier.width(158.dp).clip(shape)
+        Modifier.width(width).clip(shape)
             .background(if (selected) cs.primaryContainer else glassSurface(cs.surfaceBright))
             .then(if (selected) Modifier.border(3.dp, cs.primary, shape) else Modifier)
             .clickable(onClick = onClick)
@@ -539,11 +504,18 @@ private fun TrShelfCard(
 
 /** The last slot on the shelf, with a dashed outline. */
 @Composable
-private fun TrNewSlot(label: String, onClick: () -> Unit) {
+private fun TrBigPill(label: String, bg: Color, fg: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.height(56.dp).clip(CircleShape).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1)
+    }
+}
+
+@Composable
+private fun TrNewSlot(label: String, width: Dp, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val line = cs.outline
     Column(
-        Modifier.width(118.dp).height(142.dp).clip(RoundedCornerShape(26.dp))
+        Modifier.width(width).height(154.dp).clip(RoundedCornerShape(26.dp))
             .drawBehind {
                 drawRoundRect(
                     color = line,
@@ -592,123 +564,74 @@ internal fun ThemesCustomTab(
     val userSkins = plugins.filter { it.skin != null && !it.builtIn }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TrLabel(uiL("Start a theme", "Создать тему"))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(cs.primary)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.inverseSurface)
                 .clickable {
                     ThemeEditor.start(ThemeEditor.draftFrom(current, settings, palette, dark), ThemeEditor.copyOptions(current, settings))
                     onNavigate(SettingsPage.THEME_EDITOR)
                 }
-                .padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 24.dp, vertical = 30.dp)
         ) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Edit, null, tint = cs.onPrimaryContainer)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    uiL("Edit your current theme", "Изменить текущую тему"), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold, color = cs.onPrimary
-                )
-                Text(
-                    uiL("Background, key groups, shape, shadows, font", "Фон, группы клавиш, форма, тени, шрифт"),
-                    style = MaterialTheme.typography.bodyMedium, color = cs.onPrimary.copy(alpha = 0.9f)
-                )
-            }
+            Text(uiL("Edit current theme", "Изменить текущую тему"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = cs.inverseOnSurface)
+            Text(uiL("Background, keys, shape, shadows, font", "Фон, клавиши, форма, тени, шрифт"), style = MaterialTheme.typography.bodyMedium, color = cs.inverseOnSurface)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TrTile(Icons.Rounded.Add, uiL("From scratch", "С нуля"), cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TrBigPill(uiL("New theme", "Новая тема"), cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f)) {
                 ThemeEditor.start(ThemeEditor.blank())
                 onNavigate(SettingsPage.THEME_EDITOR)
             }
-            TrTile(Icons.Rounded.FileDownload, uiL("Import .json", "Импорт .json"), cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f)) {
-                onImport()
-            }
+            TrBigPill(uiL("Import file", "Импорт файла"), cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f)) { onImport() }
         }
 
-        TrLabel(uiL("Your themes", "Ваши темы"))
-        LazyRow(
-            Modifier.fillMaxWidth().trBleed(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp)
-        ) {
-            items(looks, key = { it }) { name ->
-                val selected = remember(name, settings) {
-                    val v = LookStore.values(context, name)
-                    v != null && runCatching { KeyboardPrefs.settingsWith(context, v) == settings }.getOrDefault(false)
-                }
-                val usage = remember(name, rules, settings.dayLook, settings.nightLook) {
-                    val parts = ArrayList<String>()
-                    for ((pkg, look) in rules) if (look == name) parts.add(appLabel(context, pkg))
-                    if (settings.dayLook == name) parts.add(uiL("Day", "День"))
-                    if (settings.nightLook == name) parts.add(uiL("Night", "Ночь"))
-                    if (parts.isEmpty()) uiL("Tap to wear", "Нажмите, чтобы надеть") else parts.take(2).joinToString(", ")
-                }
-                TrShelfCard(
-                    selected = selected, title = name, subtitle = usage,
-                    menu = listOf(TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { confirmDelete = name }),
-                    onClick = {
-                        LookStore.applyNow(context, name)
-                        Toast.makeText(context, tr("Applied: {0}", name), Toast.LENGTH_SHORT).show()
-                    }
-                ) { LookThumb(name, settings, Modifier.fillMaxWidth().height(72.dp)) }
-            }
-            item { TrNewSlot(uiL("Save current", "Сохранить текущую")) { naming = true } }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().trCard().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(cs.tertiaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Save, null, tint = cs.onTertiaryContainer)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(uiL("Save what you wear now", "Сохранить текущую тему"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                Text(
-                    uiL("Set it up in Themes and Colors first", "Сначала настройте её в «Темах» и «Цветах»"),
-                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
-                )
-            }
-            FilledTonalButton(onClick = { naming = true }) { Text(uiL("Save", "Сохранить"), maxLines = 1) }
-        }
-
-        if (userSkins.isNotEmpty()) {
-            TrLabel(uiL("Your skins", "Ваши оформления"))
-            LazyRow(
-                Modifier.fillMaxWidth().trBleed(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) {
-                items(userSkins, key = { it.id }) { p ->
-                    val worn = settings.skinPlugin == p.id
-                    TrShelfCard(
-                        selected = worn, title = tr(p.name),
-                        subtitle = if (worn) tr("Применена") else tr("Нажмите, чтобы применить"),
-                        menu = listOf(
-                            TrMenuItem(uiL("Edit", "Изменить"), Icons.Rounded.Edit) {
-                                val json = ThemeEditor.load(context, p)
-                                if (json != null) {
-                                    ThemeEditor.start(json)
-                                    onNavigate(SettingsPage.THEME_EDITOR)
+        TrHeading(uiL("Your themes", "Ваши темы"))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = (maxWidth - 10.dp) / 2
+            // saved looks, then theme files, then the dashed "Save current" slot (null)
+            val items: List<Any?> = looks + userSkins + listOf<Any?>(null)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { item ->
+                            when (item) {
+                                is String -> {
+                                    val selected = remember(item, settings) {
+                                        val v = LookStore.values(context, item)
+                                        v != null && runCatching { KeyboardPrefs.settingsWith(context, v) == settings }.getOrDefault(false)
+                                    }
+                                    val used = ArrayList<String>()
+                                    for ((pkg, look) in rules) if (look == item) used.add(appLabel(context, pkg))
+                                    if (settings.dayLook == item) used.add(uiL("Day", "День"))
+                                    if (settings.nightLook == item) used.add(uiL("Night", "Ночь"))
+                                    TrShelfCard(
+                                        selected, item, used.take(2).joinToString(", "), cell,
+                                        listOf(TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { confirmDelete = item }),
+                                        {
+                                            LookStore.applyNow(context, item)
+                                            Toast.makeText(context, tr("Applied: {0}", item), Toast.LENGTH_SHORT).show()
+                                        }
+                                    ) { LookThumb(item, settings, Modifier.fillMaxWidth().height(84.dp)) }
                                 }
-                            },
-                            TrMenuItem(uiL("Share", "Поделиться"), Icons.Rounded.Share) { ThemeEditor.share(context, p) },
-                            TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { onDeleteSkin(p) }
-                        ),
-                        onClick = { ThemeEditor.apply(context, p.id) }
-                    ) { BakedSkinPreview(p.id, p, settings, dark, Modifier.fillMaxWidth().height(72.dp)) }
+                                is KeyboardPlugin -> TrShelfCard(
+                                    settings.skinPlugin == item.id, tr(item.name), "", cell,
+                                    listOf(
+                                        TrMenuItem(uiL("Edit", "Изменить"), Icons.Rounded.Edit) {
+                                            val json = ThemeEditor.load(context, item)
+                                            if (json != null) {
+                                                ThemeEditor.start(json)
+                                                onNavigate(SettingsPage.THEME_EDITOR)
+                                            }
+                                        },
+                                        TrMenuItem(uiL("Share", "Поделиться"), Icons.Rounded.Share) { ThemeEditor.share(context, item) },
+                                        TrMenuItem(uiL("Delete", "Удалить"), Icons.Rounded.DeleteOutline) { onDeleteSkin(item) }
+                                    ),
+                                    { ThemeEditor.apply(context, item.id) }
+                                ) { BakedSkinPreview(item.id, item, settings, dark, Modifier.fillMaxWidth().height(84.dp)) }
+                                else -> TrNewSlot(uiL("Save current", "Сохранить текущую"), cell) { naming = true }
+                            }
+                        }
+                    }
                 }
             }
-        }
-
-        TrLabel(uiL("How it works", "Как это работает"))
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TrStep(1, uiL("Make", "Создать"), uiL("Build a theme", "Соберите тему"), cs.tertiaryContainer, cs.onTertiaryContainer, Modifier.weight(1f))
-            TrStep(2, uiL("Save", "Сохранить"), uiL("Give it a name", "Дайте имя"), cs.secondaryContainer, cs.onSecondaryContainer, Modifier.weight(1f))
-            TrStep(3, uiL("Assign", "Назначить"), uiL("Per app, day or night", "Для приложения, дня или ночи"), cs.primaryContainer, cs.onPrimaryContainer, Modifier.weight(1f))
         }
     }
 
@@ -738,60 +661,37 @@ internal fun ThemesCustomTab(
 
 @Composable
 private fun TrDayNightTile(night: Boolean, look: String, settings: KeyboardSettings, modifier: Modifier, onClick: () -> Unit) {
-    val bg = if (night) Color(0xFF2A1D14) else Color(0xFFFFF0D6)
-    val fg = if (night) Color(0xFFF6EDE6) else Color(0xFF2A1D14)
+    val cs = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(26.dp)).background(bg).clickable(onClick = onClick).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier.clip(RoundedCornerShape(26.dp)).background(cs.surfaceContainer).clickable(onClick = onClick).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.size(30.dp).clip(CircleShape).background(if (night) Color(0xFFE8D2CA) else Color(0xFFF3A93C)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(if (night) Icons.Rounded.DarkMode else Icons.Rounded.LightMode, null, Modifier.size(18.dp), tint = Color(0xFF2A1D14))
-            }
-            Text(
-                if (night) uiL("NIGHT", "НОЧЬ") else uiL("DAY", "ДЕНЬ"), style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.ExtraBold, color = fg, letterSpacing = 1.sp
-            )
-        }
-        LookThumb(look, settings, Modifier.fillMaxWidth().height(58.dp))
-        Text(
-            lookName(look), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg,
-            maxLines = 2, overflow = TextOverflow.Ellipsis
-        )
+        LookThumb(look, settings, Modifier.fillMaxWidth().height(60.dp))
+        Text(if (night) uiL("Night", "Ночь") else uiL("Day", "День"), Modifier.padding(start = 6.dp, top = 4.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(lookName(look), Modifier.padding(start = 6.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun TrAppRow(label: String, look: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val blob = TrBlobColors[(label.hashCode() and 0x7fffffff) % TrBlobColors.size]
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainer).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(52.dp).clip(CircleShape).background(blob), contentAlignment = Alignment.Center) {
-            Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2A1D14))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("$look \u203A", Modifier.widthIn(max = 150.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun TrSwitchHead(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(
-            label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-        Row(
-            Modifier.clip(CircleShape).background(cs.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(cs.primary))
-            Text(
-                look, Modifier.widthIn(max = 110.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-        }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -812,34 +712,28 @@ internal fun AutoThemesPage(settings: KeyboardSettings) {
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth().trCard(radius = 32.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    uiL("Day and night", "День и ночь"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Switch(checked = settings.dayNight, onCheckedChange = { putB("day_night", it) })
-            }
+            TrSwitchHead(
+                uiL("Day and night", "День и ночь"),
+                when (settings.dayNightMode) {
+                    "SYSTEM" -> uiL("Follows your phone\u2019s dark mode", "Как тёмный режим телефона")
+                    "SUNSET" -> uiL("Changes at sunset", "Меняется на закате")
+                    else -> uiL("Changes at set times", "Меняется по времени")
+                },
+                settings.dayNight
+            ) { putB("day_night", it) }
             if (settings.dayNight) {
-                TrSegments(
-                    listOf(
-                        "TIMES" to uiL("By time", "По времени"), "SUNSET" to uiL("By sunset", "По закату"),
-                        "SYSTEM" to uiL("System", "Система")
-                    ),
-                    settings.dayNightMode, track = cs.surfaceContainerHigh
-                ) { m -> KeyboardPrefs.edit(context) { putString("day_night_mode", m) } }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TrDayNightTile(false, settings.dayLook, settings, Modifier.weight(1f)) { pickDay = true }
                     TrDayNightTile(true, settings.nightLook, settings, Modifier.weight(1f)) { pickNight = true }
                 }
-                if (looks.isEmpty()) {
-                    Text(
-                        uiL(
-                            "No saved themes yet. Open the Custom tab and press Save first.",
-                            "Сохранённых тем пока нет. Откройте вкладку «Свои» и нажмите «Сохранить»."
-                        ),
-                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
-                    )
-                }
+                TrSegments(
+                    listOf("TIMES" to uiL("By time", "По времени"), "SUNSET" to uiL("By sunset", "По закату"), "SYSTEM" to uiL("System", "Система")),
+                    settings.dayNightMode, track = cs.surfaceContainer
+                ) { m -> KeyboardPrefs.edit(context) { putString("day_night_mode", m) } }
+                if (looks.isEmpty()) Text(
+                    uiL("No saved themes yet. Open Custom and tap Save current.", "Сохранённых тем пока нет. Откройте «Свои» и сохраните тему."),
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+                )
             }
         }
 
@@ -883,38 +777,13 @@ internal fun AutoThemesPage(settings: KeyboardSettings) {
         }
 
         Column(Modifier.fillMaxWidth().trCard(radius = 32.dp).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    uiL("Theme for each app", "Тема для каждого приложения"), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold
-                )
-                Switch(checked = settings.perAppThemes, onCheckedChange = { putB("per_app_themes", it) })
-            }
+            TrSwitchHead(uiL("Theme for each app", "Тема для каждого приложения"), uiL("Wins over day and night", "Важнее дня и ночи"), settings.perAppThemes) { putB("per_app_themes", it) }
             if (settings.perAppThemes) {
                 for ((pkg, look) in rules) {
                     TrAppRow(labels[pkg] ?: pkg, lookName(look)) { ruleApp = pkg }
                 }
-                Box(
-                    Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).border(2.dp, cs.outlineVariant, CircleShape)
-                        .clickable { addingApp = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "+ " + uiL("Add an app", "Добавить приложение"), style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold, color = cs.onSurfaceVariant
-                    )
-                }
+                TrBigPill("+ " + uiL("Add app", "Добавить приложение"), cs.primaryContainer, cs.onPrimaryContainer, Modifier.fillMaxWidth()) { addingApp = true }
             }
-        }
-
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Info, null, Modifier.size(18.dp), tint = cs.onPrimaryContainer)
-            }
-            Text(
-                uiL("A theme you set for an app wins over day and night.", "Тема, выбранная для приложения, важнее дня и ночи."),
-                style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant
-            )
         }
     }
 

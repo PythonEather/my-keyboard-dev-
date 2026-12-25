@@ -343,6 +343,7 @@ const SAMPLE = {
   pointer: { type: "move", x: 50, y: 50, pointer: 0 }, tilt: { x: 0.1, y: 0.2, z: 0.9 }, gyro: { x: 0, y: 0, z: 0 },
   shake: { strength: 3.1 }, audio: { level: 0.3, bands: [0, 0, 0, 0, 0, 0, 0, 0] },
   app: { package: "test", name: "Test", color: "#336699" },
+  screen: { open: true, reason: "" }, notification: { app: "Test", title: "t", text: "x" },
   media: { access: true, active: true, playing: true, title: "t", artist: "a", album: "b", app: "p", position: 1, duration: 100 },
   frame: 16, space: undefined, enter: undefined, backspace: undefined, show: undefined, hide: undefined, finish: undefined,
 };

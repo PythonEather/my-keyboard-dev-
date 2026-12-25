@@ -268,141 +268,29 @@ internal fun blobColors(index: Int): Pair<Color, Color> {
 @Composable
 internal fun HomeHeader(query: String, onQueryChange: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    var open by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
-    var wantFocus by remember { mutableStateOf(false) }
-    val progress = remember { Animatable(if (open) 1f else 0f) }
-    // the field exists only while the search is (almost) open, so the closed button costs nothing
-    val showField by remember { derivedStateOf { progress.value > 0.02f } }
-    val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(open) {
-        progress.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-    }
-    LaunchedEffect(showField, wantFocus) {
-        if (wantFocus && showField) {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
-            keyboard?.show()
-            wantFocus = false
-        }
-    }
-    fun close() {
-        onQueryChange("")
-        open = false
-        wantFocus = false
-        focusManager.clearFocus()
-    }
-    BackHandler(enabled = open) { close() }
-    // beta 53: the round search button of the floating dock opens and closes this search too
-    val openTick0 = remember { HomeDock.searchTick }
-    val closeTick0 = remember { HomeDock.closeTick }
-    LaunchedEffect(HomeDock.searchTick) {
-        if (HomeDock.searchTick != openTick0 && !open) {
-            open = true
-            wantFocus = true
-        }
-    }
-    LaunchedEffect(HomeDock.closeTick) { if (HomeDock.closeTick != closeTick0 && open) close() }
-    LaunchedEffect(open) { HomeDock.searchOpen = open }
-    DisposableEffect(Unit) { onDispose { HomeDock.searchOpen = false } }
-
-    val closedColor = cs.primaryContainer
-    val openColor = glassSurface(cs.surfaceBright)
-    val iconTint = if (open) cs.primary else cs.onPrimaryContainer
-    val shape = RoundedCornerShape(30.dp)
-
-    Box(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp, bottom = 2.dp).heightIn(min = 88.dp),
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(end = 76.dp)
-                .graphicsLayer {
-                    val p = progress.value
-                    alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
-                    translationX = -p * 28.dp.toPx()
-                }
-        ) {
-            Text(
-                tr("Expressive Keyboard Pro"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = cs.onSurfaceVariant
-            )
-            Text(
-                uiL("Settings", "Настройки"),
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 44.sp, lineHeight = 48.sp),
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onSurface
-            )
-        }
+    BackHandler(enabled = query.isNotEmpty()) { onQueryChange(""); focusManager.clearFocus() }
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 28.dp)) {
+        Text(tr("Expressive Keyboard Pro"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurfaceVariant)
+        Text(uiL("Settings", "Настройки"), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 40.sp, lineHeight = 46.sp), fontWeight = FontWeight.ExtraBold, color = cs.onSurface)
         Row(
-            Modifier
-                .layout { measurable, constraints ->
-                    val h = 60.dp.roundToPx()
-                    val maxW = maxOf(h, constraints.maxWidth)
-                    val w = (h + (maxW - h) * progress.value).roundToInt().coerceIn(h, maxW)
-                    val placeable = measurable.measure(Constraints.fixed(w, h))
-                    layout(w, h) { placeable.place(0, 0) }
-                }
-                .clip(shape)
-                .drawBehind { drawRect(androidx.compose.ui.graphics.lerp(closedColor, openColor, progress.value.coerceIn(0f, 1f))) },
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.padding(top = 14.dp).fillMaxWidth().height(58.dp).clip(CircleShape).background(glassSurface(cs.surfaceBright)).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                Modifier.size(60.dp).clickable(enabled = !open) {
-                    open = true
-                    wantFocus = true
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Search, tr("Поиск"), tint = iconTint)
-            }
-            if (showField) {
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .graphicsLayer { alpha = ((progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
-                    cursorBrush = SolidColor(cs.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                    }),
-                    decorationBox = { inner ->
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    tr("Найти настройку: вибрация, шрифт, свайп…"),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = cs.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            inner()
-                        }
+            Icon(Icons.Rounded.Search, null, tint = cs.primary)
+            BasicTextField(
+                value = query, onValueChange = onQueryChange, modifier = Modifier.weight(1f), singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface), cursorBrush = SolidColor(cs.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                decorationBox = { inner ->
+                    Box {
+                        if (query.isEmpty()) Text(uiL("Search settings", "Поиск настроек"), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
+                        inner()
                     }
-                )
-                Box(
-                    Modifier
-                        .size(52.dp)
-                        .graphicsLayer { alpha = ((progress.value - 0.5f) / 0.5f).coerceIn(0f, 1f) }
-                        .clickable(enabled = open) { if (query.isNotEmpty()) onQueryChange("") else close() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Close, tr("Очистить"), tint = cs.onSurfaceVariant)
                 }
-            }
+            )
+            if (query.isNotEmpty()) Icon(Icons.Rounded.Close, tr("Очистить"), Modifier.clickable { onQueryChange("") }, tint = cs.onSurfaceVariant)
         }
     }
 }
@@ -428,24 +316,14 @@ internal fun HomeStatusScrim(modifier: Modifier = Modifier) {
 internal fun HomeFeatured(page: SettingsPage, expressive: Boolean, intro: () -> Float, order: Int, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val version = remember { BuildConfig.VERSION_NAME.substringBefore('-') }
-    ExpressivePress(cs.primary, 36.dp, 22.dp, Modifier.fillMaxWidth().introReveal(intro, order), onClick) { _ ->
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                tr(page.title).uppercase() + " \u00B7 " + version,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp,
-                color = cs.onPrimary.copy(alpha = 0.9f)
-            )
-            Text(
-                tr(page.subtitle),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            HomeMiniKeys(Modifier.fillMaxWidth().padding(top = 8.dp).height(72.dp), cs.onPrimary)
+    ExpressivePress(cs.primary, 30.dp, 18.dp, Modifier.fillMaxWidth().introReveal(intro, order), onClick) { _ ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Icon(Icons.Rounded.AutoAwesome, null, tint = cs.onPrimary)
+            Column(Modifier.weight(1f)) {
+                Text(uiL("What\u2019s new in $version", "Что нового в $version"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.onPrimary)
+                Text(uiL("See the changes", "Посмотреть изменения"), style = MaterialTheme.typography.bodySmall, color = cs.onPrimary)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onPrimary)
         }
     }
 }
@@ -525,27 +403,29 @@ private fun HomeQuickChip(q: QuickSwitch, modifier: Modifier) {
 internal fun HomeBentoGrid(pages: List<SettingsPage>, firstIndex: Int, expressive: Boolean, intro: () -> Float, firstOrder: Int, onNavigate: (SettingsPage) -> Unit) {
     val wide = pages.firstOrNull { it == SettingsPage.ANIMATIONS }
     val tall = pages.firstOrNull { it == SettingsPage.THEMES }
-    val others = pages.filter { it != wide && it != tall }
+    val others = pages.filter { it != wide && it != tall }.sortedBy { if (it == SettingsPage.COLORS) 0 else if (it == SettingsPage.SIZE) 1 else 2 }
     val useTall = tall != null && others.size >= 2
     val side = if (useTall) others.take(2) else emptyList()
     val tail = if (useTall) others.drop(2) else if (tall != null) listOf(tall) + others else others
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (useTall && tall != null) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeBentoTall(tall, firstIndex + pages.indexOf(tall), expressive, intro, firstOrder + pages.indexOf(tall), Modifier.weight(1f).fillMaxHeight().heightIn(min = 160.dp)) { onNavigate(tall) }
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (p in side) {
-                        HomeTile(p, firstIndex + pages.indexOf(p), expressive, intro, firstOrder + pages.indexOf(p), Modifier.fillMaxWidth().weight(1f)) { onNavigate(p) }
+            Row(Modifier.fillMaxWidth().height(258.dp).introReveal(intro, firstOrder), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HomeBlock(tall, firstIndex + pages.indexOf(tall), Modifier.weight(1f).fillMaxHeight(), { onNavigate(tall) }) { ink ->
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(3) { r ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                repeat(4) { c -> Box(Modifier.weight(1f).height(18.dp).clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = if (r == 1 && c == 2) 0.5f else 0.95f))) }
+                            }
+                        }
                     }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (p in side) HomeBlock(p, firstIndex + pages.indexOf(p), Modifier.fillMaxWidth().weight(1f), { onNavigate(p) })
                 }
             }
         }
-        if (wide != null) {
-            HomeBentoWide(wide, firstIndex + pages.indexOf(wide), expressive, intro, firstOrder + pages.indexOf(wide)) { onNavigate(wide) }
-        }
-        if (tail.isNotEmpty()) {
-            HomeTileGrid(tail, firstIndex + 3, expressive, intro, firstOrder + 3, onNavigate)
-        }
+        val rest = tail + listOfNotNull(wide)
+        if (rest.isNotEmpty()) HomeBlockGrid(rest, firstIndex + 3, intro, firstOrder + 3, onNavigate)
     }
 }
 
@@ -599,23 +479,19 @@ internal fun HomeListGroup(pages: List<SettingsPage>, firstIndex: Int, expressiv
     val cs = MaterialTheme.colorScheme
     val surface = glassSurface(cs.surfaceBright)
     val outline = rememberMenuOutline()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .introReveal(intro, order)
-            .clip(RoundedCornerShape(32.dp))
-            .drawBehind {
-                drawRect(surface)
-                if (outline != Color.Unspecified) drawRect(outline, style = Stroke(width = 3.dp.toPx()))
-            }
-    ) {
+    Column(Modifier.fillMaxWidth().introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         pages.forEachIndexed { n, p ->
+            val top = if (n == 0) 28.dp else 10.dp
+            val bottom = if (n == pages.lastIndex) 28.dp else 10.dp
+            val rowShape = RoundedCornerShape(top, top, bottom, bottom)
             val spec = rememberBlobSpec(firstIndex + n, expressive)
             val (bg, fg) = blobColors(firstIndex + n)
             val rowSource = remember { MutableInteractionSource() }
             val rowPressed = rowSource.collectIsPressedAsState()
             Row(
-                Modifier.fillMaxWidth().clickable(interactionSource = rowSource, indication = LocalIndication.current) { onNavigate(p) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().clip(rowShape).background(surface)
+                    .then(if (outline != Color.Unspecified) Modifier.border(1.dp, outline, rowShape) else Modifier)
+                    .clickable(interactionSource = rowSource, indication = LocalIndication.current) { onNavigate(p) }.padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -624,9 +500,6 @@ internal fun HomeListGroup(pages: List<SettingsPage>, firstIndex: Int, expressiv
                 }
                 Text(tr(p.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onSurface)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
-            }
-            if (n < pages.lastIndex) {
-                Box(Modifier.fillMaxWidth().padding(start = 70.dp).height(1.dp).background(cs.outlineVariant.copy(alpha = 0.5f)))
             }
         }
     }
@@ -690,16 +563,79 @@ internal fun HomeWideCard(icon: ImageVector, title: String, subtitle: String?, b
 
 /** A group title in capitals with a wavy line under it. */
 @Composable
-internal fun HomeSectionTitle(title: String, intro: () -> Float, order: Int) {
+internal fun HomeSectionTitle(title: String, intro: () -> Float, order: Int, action: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     // beta 53: the floating dock jumps to these titles
     DisposableEffect(title) { onDispose { HomeDock.place(title, null) } }
-    Column(Modifier.fillMaxWidth().onPlaced { HomeDock.place(title, it) }.padding(horizontal = 4.dp).introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            tr(title).uppercase(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.4.sp, color = cs.primary
-        )
-        HomeWave(Modifier.fillMaxWidth())
+    Row(Modifier.fillMaxWidth().onPlaced { HomeDock.place(title, it) }.padding(horizontal = 8.dp).introReveal(intro, order), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
+        if (action != null) Row(
+            Modifier.clip(CircleShape).background(cs.primaryContainer).clickable(onClick = action).padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp), tint = cs.onPrimaryContainer)
+            Text(uiL("Arrange", "Порядок"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
+        }
+    }
+}
+
+/** One tile of the redesign: icon on top, name at the bottom. */
+@Composable
+private fun HomeBlock(page: SettingsPage, index: Int, modifier: Modifier, onClick: () -> Unit, extra: @Composable (Color) -> Unit = {}) {
+    val cs = MaterialTheme.colorScheme
+    val (bg, fg) = when (page) {
+        SettingsPage.THEMES -> cs.primary to cs.onPrimary
+        SettingsPage.COLORS, SettingsPage.CLIPBOARD -> cs.primaryContainer to cs.onPrimaryContainer
+        SettingsPage.SIZE, SettingsPage.PLUGINS -> cs.tertiaryContainer to cs.onTertiaryContainer
+        SettingsPage.ANIMATIONS -> cs.inverseSurface to cs.inverseOnSurface
+        else -> glassSurface(cs.surfaceBright) to cs.onSurface
+    }
+    ExpressivePress(bg, 34.dp, 20.dp, modifier, onClick) { rot ->
+        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            MotionIcon(page.icon, fg, page.motion(), Modifier.size(28.dp), id = index, active = { rot() > 20f })
+            extra(fg)
+            Text(tr(page.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Rows of two equal tiles (Tools, and the lower rows of Appearance). */
+@Composable
+internal fun HomeBlockGrid(pages: List<SettingsPage>, firstIndex: Int, intro: () -> Float, order: Int, onNavigate: (SettingsPage) -> Unit) {
+    Column(Modifier.introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        pages.chunked(2).forEachIndexed { r, row ->
+            Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEachIndexed { c, p -> HomeBlock(p, firstIndex + r * 2 + c, Modifier.weight(1f).fillMaxHeight(), { onNavigate(p) }) }
+            }
+        }
+    }
+}
+
+/** The App group: shaped buttons with a name under each, four in a row. */
+@Composable
+internal fun HomeShapeRow(pages: List<SettingsPage>, firstIndex: Int, intro: () -> Float, order: Int, onNavigate: (SettingsPage) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.introReveal(intro, order), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        pages.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { p ->
+                    val n = pages.indexOf(p)
+                    val shape = when (n % 4) {
+                        1 -> RoundedCornerShape(24.dp)
+                        2 -> RoundedCornerShape(36.dp, 8.dp, 36.dp, 36.dp)
+                        else -> CircleShape
+                    }
+                    val bg = when (n % 4) { 1 -> cs.tertiaryContainer; 3 -> glassSurface(cs.surfaceBright); else -> cs.primaryContainer }
+                    Column(Modifier.weight(1f).clickable { onNavigate(p) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(72.dp).clip(shape).background(bg), contentAlignment = Alignment.Center) {
+                            MotionIcon(p.icon, cs.onSurface, p.motion(), Modifier.size(28.dp), id = firstIndex + n, active = { false })
+                        }
+                        Text(tr(p.title), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

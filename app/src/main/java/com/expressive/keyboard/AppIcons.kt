@@ -48,7 +48,7 @@ internal object AppIcons {
     class Option(val id: String, val title: String, val alias: String, val background: Int, val foreground: Int)
 
     val options = listOf(
-        Option("flower", "Flower keys", "IconFlower", R.color.ic_icon_flower_bg, R.drawable.ic_icon_flower_fg),
+        Option("flower", "E key", "IconFlower", R.color.ic_icon_flower_bg, R.drawable.ic_icon_flower_fg),
         Option("rose", "Rose", "IconRose", R.color.ic_launcher_background, R.drawable.ic_launcher_foreground),
         Option("mint", "Mint", "IconMint", R.color.ic_icon_mint_bg, R.drawable.ic_icon_mint_fg),
         Option("bubble", "Bubble", "IconBubble", R.color.ic_icon_bubble_bg, R.drawable.ic_icon_bubble_fg),

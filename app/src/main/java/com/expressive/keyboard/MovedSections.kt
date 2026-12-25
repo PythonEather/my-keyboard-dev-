@@ -1,5 +1,12 @@
 package com.expressive.keyboard
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -115,46 +122,73 @@ internal fun SafeModeSection() {
 @Composable
 internal fun SettingsLookSections() {
     val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
     BetaPrefs.init(context)
-    var cardMode by remember { mutableStateOf(BetaPrefs.prefs(context).getString(BetaPrefs.CARD_TINT, "mix") ?: "mix") }
+    val prefs = BetaPrefs.prefs(context)
+    var newLook by remember { mutableStateOf(prefs.getBoolean(BetaPrefs.NEW_LOOK, true)) }
+    var fade by remember { mutableStateOf(prefs.getBoolean(BetaPrefs.FADE_TOP_BAR, true)) }
+    var cardMode by remember { mutableStateOf(prefs.getString(BetaPrefs.CARD_TINT, "mix") ?: "mix") }
+    var custom by remember { mutableStateOf(prefs.getInt(BetaPrefs.CARD_COLOR, 0xFFFFE08A.toInt())) }
     var cardPicker by remember { mutableStateOf(false) }
-    SettingsSection("Settings look") {
-        BetaToggle(
-            Icons.Rounded.Palette, "New settings look",
-            "Expressive Material 3 layout (tinted section cards, jump bar, bouncy tiles, sliders with minus and plus) on every page except the main menu and About. Applies when you open a page. Off: the look of beta 1",
-            BetaPrefs.NEW_LOOK, true
-        )
-        BetaToggle(
-            Icons.Rounded.Palette, "Fading top bar",
-            "The title at the top of a settings page has no solid bar: the page fades out under the clock and the title. The main menu scrolls under it. Applies when you open a page. Off: the old solid bars",
-            BetaPrefs.FADE_TOP_BAR, true
-        )
-        ChoiceItem(
-            Icons.Rounded.ColorLens, "Section card colour",
-            "The tint of the big card behind each group of settings. Mixed gives every section its own tone. Applies when you open a page",
-            listOf(
-                "mix" to "Mixed", "primary" to "Accent", "secondary" to "Soft",
-                "tertiary" to "Warm", "neutral" to "Neutral", "custom" to "My colour"
-            ),
-            cardMode
-        ) {
-            cardMode = it
-            BetaPrefs.setString(context, BetaPrefs.CARD_TINT, it)
-            if (it == "custom") cardPicker = true
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(glassSurface(cs.surfaceBright))
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LookHeading(uiL("Settings look", "Вид настроек"))
+        Column(card.padding(vertical = 8.dp)) {
+            LookToggle(uiL("New settings look", "Новый вид настроек"), uiL("Tinted cards and bouncy tiles", "Цветные карточки и живые плитки"), newLook) {
+                newLook = it
+                BetaPrefs.setBool(context, BetaPrefs.NEW_LOOK, it)
+            }
+            LookToggle(uiL("Fading top bar", "Прозрачная шапка"), uiL("Page fades under the title", "Страница тает под заголовком"), fade) {
+                fade = it
+                BetaPrefs.setBool(context, BetaPrefs.FADE_TOP_BAR, it)
+            }
         }
-        if (cardMode == "custom") ActionItem(Icons.Rounded.Palette, "Pick the card colour", null, onClick = { cardPicker = true })
+        LookHeading(uiL("Section card colour", "Цвет карточек"))
+        Row(card.padding(horizontal = 8.dp, vertical = 12.dp)) {
+            listOf(
+                Triple("mix", uiL("Mixed", "Разные"), cs.inversePrimary), Triple("primary", uiL("Accent", "Акцент"), cs.primary),
+                Triple("secondary", uiL("Soft", "Мягкий"), cs.secondaryContainer), Triple("tertiary", uiL("Warm", "Тёплый"), cs.tertiaryContainer),
+                Triple("neutral", uiL("Neutral", "Серый"), cs.outlineVariant), Triple("custom", uiL("Mine", "Свой"), Color(custom))
+            ).forEach { (id, label, color) ->
+                val on = cardMode == id
+                val shape = if (on) RoundedCornerShape(14.dp) else CircleShape
+                Column(
+                    Modifier.weight(1f).clickable {
+                        cardMode = id
+                        BetaPrefs.setString(context, BetaPrefs.CARD_TINT, id)
+                        if (id == "custom") cardPicker = true
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(Modifier.size(40.dp).clip(shape).background(color).then(if (on) Modifier.border(3.dp, cs.onSurface, shape) else Modifier))
+                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
+        LookHeading(uiL("App icon", "Значок"))
+        Column(card) { AppIconPicker() }
     }
-    if (cardPicker) ColorPickerDialog(
-        "Section card colour", BetaPrefs.prefs(context).getInt(BetaPrefs.CARD_COLOR, 0xFFFFE08A.toInt()),
-        allowAuto = false, onDismiss = { cardPicker = false }
-    ) { c ->
+    if (cardPicker) ColorPickerDialog("Section card colour", custom, allowAuto = false, onDismiss = { cardPicker = false }) { c ->
+        custom = c
         BetaPrefs.setInt(context, BetaPrefs.CARD_COLOR, c)
         cardPicker = false
     }
+}
 
-    // ---- 12.0.0 beta 4: the app icon
-    SettingsSection("App icon") {
-        AppIconPicker()
+@Composable
+private fun LookHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun LookToggle(title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = on, onCheckedChange = onChange)
     }
 }
 

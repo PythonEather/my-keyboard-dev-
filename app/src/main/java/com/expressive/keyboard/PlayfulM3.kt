@@ -91,14 +91,15 @@ internal val LocalRowCorners = compositionLocalOf { true to true }
 internal object PageFab { var items by mutableStateOf<List<PluginMoreItem>>(emptyList()) }
 
 @Composable
-internal fun FloatingFrame(info: PageTabsInfo?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, onTry: (() -> Unit)? = null) {
+internal fun FloatingFrame(info: PageTabsInfo?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, onTry: (() -> Unit)? = null, themed: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     val items = PageFab.items
     // beta 58: the bar colours of the Plugins page on every page: a soft bar, the open tab in the accent colour
-    val barColor = cs.surfaceContainerHighest
-    val barInk = cs.onSurface
-    val pill = cs.primary
+    val barColor = if (themed) cs.inverseSurface else cs.surfaceContainerHighest
+    val barInk = if (themed) cs.inverseOnSurface else cs.onSurface
+    val pill = if (themed) cs.primaryContainer else cs.primary
+    val pillInk = if (themed) cs.onPrimaryContainer else cs.onPrimary
     if (items.isEmpty()) open = false
     val turn = animateFloatAsState(if (open) 135f else 0f, spring(dampingRatio = 0.45f, stiffness = 350f), label = "fabTurn")
     Column(modifier.navigationBarsPadding().padding(16.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,12 +119,17 @@ internal fun FloatingFrame(info: PageTabsInfo?, onSelect: (Int) -> Unit, modifie
                 Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     info.tabs.forEachIndexed { i, tab ->
                         val on = i == info.selected
-                        val grow = animateFloatAsState(if (!on) 1f else if (info.tabs.size < 4) 1.5f else 2.2f, spring(dampingRatio = 0.55f, stiffness = 400f), label = "tabGrow")
+                        val grow = animateFloatAsState(if (!on) 1f else if (themed) 1.4f else if (info.tabs.size < 4) 1.5f else 2.2f, spring(dampingRatio = 0.55f, stiffness = 400f), label = "tabGrow")
                         Surface(onClick = { open = false; onSelect(i) }, modifier = Modifier.weight(grow.value).height(52.dp), shape = CircleShape,
-                            color = if (on) pill else Color.Transparent, contentColor = if (on) cs.onPrimary else barInk) {
+                            color = if (on) pill else Color.Transparent, contentColor = if (on) pillInk else barInk) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Icon(tab.icon, tr(tab.label).takeIf { !on && info.tabs.size >= 4 }, Modifier.size(18.dp))
-                                if (on || info.tabs.size < 4) Text(tr(tab.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                if (themed) {
+                                    val word = if (tab.label == "Темы") uiL("Themes", "Темы") else if (tab.label == "Свои") uiL("Custom", "Свои") else tr(tab.label)
+                                    Text(word, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                } else {
+                                    Icon(tab.icon, tr(tab.label).takeIf { !on && info.tabs.size >= 4 }, Modifier.size(18.dp))
+                                    if (on || info.tabs.size < 4) Text(tr(tab.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                }
                             }
                         }
                     }
