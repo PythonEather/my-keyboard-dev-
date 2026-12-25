@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,7 +70,8 @@ internal fun SizeHero(settings: KeyboardSettings, modifier: Modifier = Modifier)
     val round by animateFloatAsState(settings.cornerRadiusDp, bouncy, label = "heroR")
     val gapDp by animateFloatAsState(settings.keySpacingDp, bouncy, label = "heroGap")
     val screen = cs.surface
-    val key = cs.surfaceContainerHighest
+    val key = cs.primaryContainer
+    val tray = cs.surfaceContainerHigh
     val accent = cs.primary
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,6 +87,10 @@ internal fun SizeHero(settings: KeyboardSettings, modifier: Modifier = Modifier)
                 val left = 4.dp.toPx() + (size.width - 8.dp.toPx() - kw) * side
                 var y = size.height - 4 * rowH - 3 * gap - 4.dp.toPx() - lift * size.height * 0.16f
                 val r = CornerRadius(round.dp.toPx() * 0.22f)
+                drawRoundRect(
+                    tray, Offset(left - 3.dp.toPx(), y - 3.dp.toPx()), Size(kw + 6.dp.toPx(), 4 * rowH + 3 * gap + 6.dp.toPx()),
+                    CornerRadius(8.dp.toPx() + round.dp.toPx() * 0.3f)
+                )
                 for (count in listOf(10, 9, 7)) {
                     val cell = (kw - gap * 9) / 10
                     var x = left + (kw - cell * count - gap * (count - 1)) / 2
@@ -241,7 +247,10 @@ private fun KeySpecimen(settings: KeyboardSettings) {
                         Modifier.size(54.dp * settings.enterWidth, h).clip(RoundedCornerShape(r.coerceAtLeast(0.dp)))
                             .background(if (row == 1) cs.primary else cs.surfaceContainer),
                         contentAlignment = Alignment.Center
-                    ) { if (row == 1) Icon(Icons.Rounded.KeyboardReturn, null, tint = cs.onPrimary) }
+                    ) {
+                        if (row == 1) Icon(Icons.Rounded.KeyboardReturn, null, tint = cs.onPrimary)
+                        else Icon(Icons.AutoMirrored.Rounded.Backspace, null, tint = cs.onSurface)
+                    }
                 }
             }
         }
@@ -257,8 +266,8 @@ private fun OneHandStage(settings: KeyboardSettings) {
     val bias by animateFloatAsState(if (one == "LEFT") -1f else if (one == "RIGHT") 1f else 0f, bouncy, label = "oneBias")
     val width by animateFloatAsState(if (one == "OFF") 1f else settings.oneHandedWidth, bouncy, label = "oneW")
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(150.dp, 190.dp).clip(RoundedCornerShape(30.dp)).background(cs.inverseSurface).padding(8.dp)) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(23.dp)).background(cs.surface).padding(6.dp)) {
+        Box(Modifier.size(150.dp, 190.dp).clip(RoundedCornerShape(30.dp)).background(cs.inverseSurface).padding(5.dp)) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(25.dp)).background(cs.surface).padding(6.dp)) {
                 Column(
                     Modifier.align(BiasAlignment(bias.coerceIn(-1f, 1f), 1f)).fillMaxWidth(width.coerceIn(0.4f, 1f))
                         .clip(RoundedCornerShape(16.dp)).background(cs.primaryContainer).padding(5.dp),
@@ -364,13 +373,13 @@ internal fun KeyboardSizePage(settings: KeyboardSettings) {
 
         SizeHeading(tr("Плавающая клавиатура"))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.inverseSurface)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(44.dp, 30.dp, 44.dp, 30.dp)).background(cs.tertiaryContainer)
                 .padding(horizontal = 24.dp, vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(tr("Плавающая клавиатура"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.inverseOnSurface)
-                Text(uiL("Drag it by the top bar", "Перетаскивайте за полоску сверху"), style = MaterialTheme.typography.bodyMedium, color = cs.inverseOnSurface)
+                Text(tr("Плавающая клавиатура"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = cs.onTertiaryContainer)
+                Text(uiL("Drag it by the top bar", "Перетаскивайте за полоску сверху"), style = MaterialTheme.typography.bodyMedium, color = cs.onTertiaryContainer)
             }
             Switch(checked = settings.floating, onCheckedChange = { on -> KeyboardPrefs.edit(context) { putBoolean("floating_keyboard", on) } })
         }
